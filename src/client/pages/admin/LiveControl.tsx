@@ -15,7 +15,7 @@ import { playEffect, useAudioSync } from '../../lib/effects';
 import type { EnrollmentRow } from '../../lib/admin-types';
 import { Avatar, ConnectionPill, Countdown, moneyOf, PlayerCard, ResultBanner, SoundControls, TeamChip } from '../../components/live-widgets';
 import { ProjectorView, ScaledPreview } from '../../components/projector';
-import { Badge, Button, Card, CardHeader, ConfirmButton, EmptyState, Input, LoadingBlock, PageHeader, StatusBadge, Toggle } from '../../components/ui';
+import { Badge, Bump, Button, Card, CardHeader, ConfirmButton, EmptyState, Input, LoadingBlock, PageHeader, StatusBadge, Toggle } from '../../components/ui';
 import { RequireAuction } from './AdminApp';
 
 export default function LiveControlPage() {
@@ -142,7 +142,7 @@ function LiveConsole({ auctionId }: { auctionId: string }) {
 
       <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
         {/* Stage */}
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <Card>
             <CardHeader title={lot ? 'Current player' : 'Stage'} subtitle={lot ? `Round ${lot.roundNumber} · lot v${lot.lotVersion} · ${lot.bidCount} bids` : undefined} />
             <div className="p-5">
@@ -193,7 +193,7 @@ function LiveConsole({ auctionId }: { auctionId: string }) {
         </div>
 
         {/* Side */}
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <Card>
             <CardHeader title="Public display preview" subtitle="Exactly what the projector shows (scaled)." actions={<ProjectorLinkButtons auctionId={auctionId} />} />
             <div className="p-3">
@@ -221,17 +221,21 @@ function CurrentLot({ s, remaining, run, canControl }: { s: AdminSnapshot; remai
   const overdue = lot.status === 'LIVE' && remaining !== null && remaining <= 0;
   return (
     <div className="space-y-5">
-      <div className="grid gap-5 md:grid-cols-[1fr_auto]">
+      <div className="grid items-center gap-5 sm:grid-cols-[1fr_auto]">
         <PlayerCard lot={lot} money={money} />
         <div className="flex flex-col items-center gap-2">
           <Countdown remainingMs={remaining} total={s.rules.playerTimerSec} status={lot.status} size={140} />
           {overdue && <Badge tone="amber">Settling…</Badge>}
         </div>
       </div>
-      <div className="grid gap-3 rounded-2xl border border-white/10 bg-navy-950/50 p-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 sm:grid-cols-3">
         <div>
           <div className="text-xs uppercase tracking-wide text-slate-400">Highest bid</div>
-          <div className="tabular display text-3xl font-black text-gold-300">{lot.highestAmount !== null ? money(lot.highestAmount) : '—'}</div>
+          <div className="tabular display truncate text-2xl font-black sm:text-3xl">
+            <Bump value={lot.highestAmount}>
+              <span className="text-gold-shine">{lot.highestAmount !== null ? money(lot.highestAmount) : '—'}</span>
+            </Bump>
+          </div>
         </div>
         <div>
           <div className="text-xs uppercase tracking-wide text-slate-400">Leader</div>
@@ -239,7 +243,7 @@ function CurrentLot({ s, remaining, run, canControl }: { s: AdminSnapshot; remai
         </div>
         <div>
           <div className="text-xs uppercase tracking-wide text-slate-400">{s.rules.allowJumpBids ? 'Minimum next bid' : 'Next legal bid'}</div>
-          <div className="tabular text-2xl font-extrabold text-white">{money(lot.nextBidAmount)}</div>
+          <div className="tabular truncate text-xl font-extrabold text-white sm:text-2xl">{money(lot.nextBidAmount)}</div>
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -355,7 +359,7 @@ function QueuePanel({ s, run, canControl }: { s: AdminSnapshot; run: Run; canCon
             const q = byId.get(id);
             if (!q) return null;
             return (
-              <li key={id} className={clsx('flex items-center gap-3 px-4 py-2 text-sm', s.onDeck?.appearanceId === id && 'bg-emerald-500/10')}>
+              <li key={id} className={clsx('flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 text-sm transition-colors hover:bg-white/[0.03] sm:px-4', s.onDeck?.appearanceId === id && 'bg-emerald-500/10')}>
                 <span className="tabular w-6 text-slate-500">{i + 1}</span>
                 <Avatar name={q.playerName} photoUrl={q.photoUrl} role={q.role} size={32} />
                 <div className="min-w-0 flex-1">
@@ -364,7 +368,7 @@ function QueuePanel({ s, run, canControl }: { s: AdminSnapshot; run: Run; canCon
                     {q.employeeId} · {ROLE_LABELS[q.role]} · R{q.roundNumber} · base {money(q.basePrice)}
                   </div>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="ml-auto flex items-center gap-1">
                   <Button size="sm" variant="ghost" aria-label={`Move ${q.playerName} up`} disabled={i === 0} onClick={() => move(i, -1)} icon={<ArrowUp className="size-4" />} />
                   <Button size="sm" variant="ghost" aria-label={`Move ${q.playerName} down`} disabled={i === order.length - 1} onClick={() => move(i, 1)} icon={<ArrowDown className="size-4" />} />
                   <Button size="sm" variant="secondary" disabled={!canControl || !!s.lot} onClick={() => run({ type: 'LOT_SELECT', appearanceId: id }, `${q.playerName} on deck`)}>

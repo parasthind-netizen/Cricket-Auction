@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useParams, useSearchParams } from 'react-router';
-import { Maximize, Minimize, Users } from 'lucide-react';
+import { Maximize, Minimize, Users, Volume2 } from 'lucide-react';
 import type { LiveSnapshot } from '@shared/types';
 import { api, ApiError, errorMessage } from '../../lib/api';
 import { audio, useAudioState } from '../../lib/audio';
@@ -79,6 +79,7 @@ function LiveAudience({ auctionId, projector, onLost }: { auctionId: string; pro
   const [squads, setSquads] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [controlsVisible, setControlsVisible] = useState(true);
+  const [soundSkipped, setSoundSkipped] = useState(false);
   const hideTimer = useRef<number | undefined>(undefined);
   const sound = useAudioState();
   const live = useLiveAuction<LiveSnapshot>(auctionId, 'audience', {
@@ -127,14 +128,24 @@ function LiveAudience({ auctionId, projector, onLost }: { auctionId: string; pro
     <div className={projector && !controlsVisible ? 'cursor-none' : undefined}>
       <ProjectorView snapshot={s} remainingMs={remaining} conn={live.conn} rosters={rosters} celebrate={celebrate} showSquads={squads} />
       {/* Enable-sound call to action (each device must unlock audio itself). */}
-      {projector && !sound.unlocked && (
-        <div className="fixed inset-x-0 top-24 z-40 flex justify-center">
-          <Button variant="gold" size="xl" onClick={() => void audio.unlock()} clickSound={false} className="animate-glow">
-            {sound.blocked ? 'Sound blocked — click to retry' : 'Click to enable sound'}
-          </Button>
+      {projector && !sound.unlocked && !soundSkipped && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/70 p-4 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="sound-title">
+          <div className="glass page-enter w-full max-w-md rounded-3xl p-8 text-center">
+            <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-gold-300 to-gold-500 text-navy-950 shadow-[0_0_40px_rgb(245_197_66/0.45)]">
+              <Volume2 className="size-8" />
+            </div>
+            <h2 id="sound-title" className="text-gradient mt-5 text-2xl font-extrabold">Projector sound</h2>
+            <p className="mt-2 text-sm text-slate-300">Browsers need one click before they can play the bid, SOLD and music sounds on this screen.</p>
+            <Button variant="gold" size="xl" onClick={() => void audio.unlock()} clickSound={false} className="mt-6 w-full">
+              {sound.blocked ? 'Sound blocked — click to retry' : 'Click to enable sound'}
+            </Button>
+            <button type="button" onClick={() => setSoundSkipped(true)} className="mt-3 text-sm font-semibold text-slate-400 underline-offset-4 hover:text-white hover:underline">
+              Continue without sound
+            </button>
+          </div>
         </div>
       )}
-      <div className={`fixed bottom-14 right-3 z-40 flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-navy-950/85 p-2 backdrop-blur transition-opacity ${controlsVisible || !projector ? 'opacity-100' : 'pointer-events-none opacity-0'}`} role="toolbar" aria-label="Display controls">
+      <div className={`glass fixed bottom-14 right-3 z-40 flex flex-wrap items-center gap-2 rounded-2xl p-2 transition-opacity ${controlsVisible || !projector ? 'opacity-100' : 'pointer-events-none opacity-0'}`} role="toolbar" aria-label="Display controls">
         <SoundControls compact />
         {canShowSquads && (
           <Button size="sm" variant={squads ? 'secondary' : 'ghost'} icon={<Users className="size-4" />} aria-pressed={squads} onClick={() => setSquads((v) => !v)}>

@@ -9,14 +9,14 @@ import { Button, Card, ErrorNote, Field, Input } from '../components/ui';
 
 function AuthShell({ children, title, subtitle }: { children: React.ReactNode; title: string; subtitle?: string }) {
   return (
-    <main className="stadium stadium-beams relative flex min-h-screen items-center justify-center overflow-hidden px-4 py-10">
+    <main className="stadium relative flex min-h-dvh items-center justify-center overflow-hidden px-4 py-10">
       <StadiumArt className="pointer-events-none absolute bottom-0 left-1/2 w-[900px] max-w-none -translate-x-1/2 opacity-60" />
       <div className="relative w-full max-w-md">
         <div className="mb-6 flex justify-center">
           <Wordmark />
         </div>
-        <Card className="p-6">
-          <h1 className="text-xl font-bold text-white">{title}</h1>
+        <Card className="page-enter p-6 shadow-[0_30px_80px_-20px_rgb(16_185_129/0.25)] sm:p-7">
+          <h1 className="text-gradient text-2xl font-extrabold">{title}</h1>
           {subtitle && <p className="mt-1 text-sm text-slate-400">{subtitle}</p>}
           <div className="mt-5">{children}</div>
         </Card>

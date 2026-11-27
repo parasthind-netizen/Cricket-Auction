@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import Cropper, { type Area } from 'react-easy-crop';
 import { toast } from 'sonner';
-import { Download, FileSpreadsheet, ImagePlus, Pencil, Plus, Upload } from 'lucide-react';
+import { Archive, ArchiveRestore, Download, FileSpreadsheet, ImagePlus, Pencil, Plus, Upload } from 'lucide-react';
 import { PLAYER_ROLES, ROLE_LABELS, type PlayerRole } from '@shared/types';
 import { api, errorMessage } from '../../lib/api';
 import type { Player } from '../../lib/admin-types';
@@ -92,11 +92,11 @@ export default function PlayersPage() {
             <thead>
               <tr>
                 <Th>Player</Th>
-                <Th>Employee ID</Th>
-                <Th>Department</Th>
-                <Th>Role</Th>
-                <Th>Availability</Th>
-                <Th>Base price</Th>
+                <Th className="hidden md:table-cell">Employee ID</Th>
+                <Th className="hidden lg:table-cell">Department</Th>
+                <Th className="hidden md:table-cell">Role</Th>
+                <Th className="hidden sm:table-cell">Availability</Th>
+                <Th className="hidden lg:table-cell">Base price</Th>
                 <Th className="text-right">Actions</Th>
               </tr>
             </thead>
@@ -109,24 +109,28 @@ export default function PlayersPage() {
                       <div>
                         <div className="font-semibold text-white">{p.fullName}</div>
                         {p.category && <Badge tone="gold">{p.category}</Badge>}
+                        <div className="text-xs text-slate-400 md:hidden">
+                          {p.employeeId} · {ROLE_LABELS[p.role]}
+                          {p.department ? ` · ${p.department}` : ''}
+                        </div>
                       </div>
                     </div>
                   </Td>
-                  <Td className="tabular text-slate-300">{p.employeeId}</Td>
-                  <Td>{p.department ?? '—'}</Td>
-                  <Td>{ROLE_LABELS[p.role]}</Td>
-                  <Td><StatusBadge status={p.availability} /></Td>
-                  <Td className="tabular">{p.defaultBasePrice ?? <span className="text-slate-500">event default</span>}</Td>
+                  <Td className="tabular hidden text-slate-300 md:table-cell">{p.employeeId}</Td>
+                  <Td className="hidden lg:table-cell">{p.department ?? '—'}</Td>
+                  <Td className="hidden md:table-cell">{ROLE_LABELS[p.role]}</Td>
+                  <Td className="hidden sm:table-cell"><StatusBadge status={p.availability} /></Td>
+                  <Td className="tabular hidden lg:table-cell">{p.defaultBasePrice ?? <span className="text-slate-500">event default</span>}</Td>
                   <Td className="text-right">
                     <div className="flex justify-end gap-1">
-                      <Button size="sm" variant="ghost" icon={<ImagePlus className="size-4" />} onClick={() => setPhotoFor(p)} aria-label={`Photo for ${p.fullName}`}>Photo</Button>
-                      <Button size="sm" variant="ghost" icon={<Pencil className="size-4" />} onClick={() => setEditing(p)} aria-label={`Edit ${p.fullName}`}>Edit</Button>
+                      <Button size="sm" variant="ghost" icon={<ImagePlus className="size-4" />} onClick={() => setPhotoFor(p)} aria-label={`Photo for ${p.fullName}`}><span className="hidden xl:inline">Photo</span></Button>
+                      <Button size="sm" variant="ghost" icon={<Pencil className="size-4" />} onClick={() => setEditing(p)} aria-label={`Edit ${p.fullName}`}><span className="hidden xl:inline">Edit</span></Button>
                       {p.archivedAt ? (
-                        <Button size="sm" onClick={() => api.post(`/api/admin/players/${p.id}/restore`).then(() => { toast.success('Restored'); refresh(); }, (e) => toast.error(errorMessage(e)))}>Restore</Button>
+                        <Button size="sm" icon={<ArchiveRestore className="size-4" />} aria-label={`Restore ${p.fullName}`} onClick={() => api.post(`/api/admin/players/${p.id}/restore`).then(() => { toast.success('Restored'); refresh(); }, (e) => toast.error(errorMessage(e)))}><span className="hidden xl:inline">Restore</span></Button>
                       ) : (
-                        <ConfirmButton size="sm" title={`Archive ${p.fullName}?`} description="Archived players are hidden and withdrawn from open events. History is kept." confirmLabel="Archive"
+                        <ConfirmButton size="sm" buttonVariant="ghost" icon={<Archive className="size-4" />} ariaLabel={`Archive ${p.fullName}`} title={`Archive ${p.fullName}?`} description="Archived players are hidden and withdrawn from open events. History is kept." confirmLabel="Archive"
                           onConfirm={() => api.post(`/api/admin/players/${p.id}/archive`).then(() => { toast.success('Archived'); refresh(); }, (e) => toast.error(errorMessage(e)))}>
-                          Archive
+                          <span className="hidden xl:inline">Archive</span>
                         </ConfirmButton>
                       )}
                     </div>

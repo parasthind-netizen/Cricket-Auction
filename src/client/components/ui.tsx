@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { AlertDialog, Dialog, Tabs as RTabs } from 'radix-ui';
-import { forwardRef, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+import { forwardRef, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { Loader2, X } from 'lucide-react';
 import { audio } from '../lib/audio';
 
@@ -10,12 +10,12 @@ type Variant = 'primary' | 'gold' | 'secondary' | 'ghost' | 'danger' | 'outline'
 type Size = 'sm' | 'md' | 'lg' | 'xl';
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-emerald-500 text-navy-950 hover:bg-emerald-400 shadow-lg shadow-emerald-900/30',
-  gold: 'bg-gold-400 text-navy-950 hover:bg-gold-300 shadow-lg shadow-gold-600/20',
-  secondary: 'bg-navy-700 text-slate-100 hover:bg-navy-600 border border-white/10',
-  outline: 'bg-transparent text-slate-100 border border-white/20 hover:bg-white/5',
+  primary: 'btn-shine bg-gradient-to-r from-emerald-400 to-teal-400 text-navy-950 shadow-lg shadow-emerald-500/25 hover:shadow-emerald-400/45 hover:brightness-110',
+  gold: 'btn-shine bg-gradient-to-r from-gold-300 to-gold-500 text-navy-950 shadow-lg shadow-gold-500/25 hover:shadow-gold-400/45 hover:brightness-105',
+  secondary: 'bg-white/[0.07] text-slate-100 hover:bg-white/[0.12] border border-white/12 backdrop-blur',
+  outline: 'bg-transparent text-slate-100 border border-white/20 hover:bg-white/[0.06] hover:border-white/30',
   ghost: 'bg-transparent text-slate-200 hover:bg-white/10',
-  danger: 'bg-rose-600 text-white hover:bg-rose-500',
+  danger: 'btn-shine bg-gradient-to-r from-rose-500 to-pink-600 text-white shadow-lg shadow-rose-600/25 hover:brightness-110',
 };
 const sizes: Record<Size, string> = {
   sm: 'h-8 px-3 text-sm gap-1.5',
@@ -48,7 +48,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         onClick?.(e);
       }}
       className={clsx(
-        'inline-flex select-none items-center justify-center rounded-lg font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex shrink-0 select-none items-center justify-center whitespace-nowrap rounded-xl font-semibold transition-all duration-200 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none disabled:active:scale-100',
         variants[variant],
         sizes[size],
         className,
@@ -63,7 +63,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 
 export function Card({ className, children, ...rest }: { className?: string; children: ReactNode } & React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={clsx('rounded-2xl border border-white/10 bg-navy-900/80 shadow-xl shadow-black/20 backdrop-blur', className)} {...rest}>
+    <div className={clsx('glass min-w-0 rounded-2xl', className)} {...rest}>
       {children}
     </div>
   );
@@ -71,9 +71,9 @@ export function Card({ className, children, ...rest }: { className?: string; chi
 
 export function CardHeader({ title, subtitle, actions, className }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; className?: string }) {
   return (
-    <div className={clsx('flex flex-wrap items-start justify-between gap-3 border-b border-white/10 px-5 py-4', className)}>
+    <div className={clsx('flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.08] px-4 py-4 sm:px-5', className)}>
       <div className="min-w-0">
-        <h2 className="text-lg font-bold text-white">{title}</h2>
+        <h2 className="text-lg font-bold tracking-tight text-white">{title}</h2>
         {subtitle && <p className="mt-0.5 text-sm text-slate-400">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -116,7 +116,12 @@ export const STATUS_TONE: Record<string, Tone> = {
 };
 
 export function StatusBadge({ status }: { status: string }) {
-  return <Badge tone={STATUS_TONE[status] ?? 'slate'}>{status.charAt(0) + status.slice(1).toLowerCase().replace(/_/g, ' ')}</Badge>;
+  return (
+    <Badge tone={STATUS_TONE[status] ?? 'slate'}>
+      {status === 'LIVE' && <span className="live-dot" aria-hidden />}
+      {status.charAt(0) + status.slice(1).toLowerCase().replace(/_/g, ' ')}
+    </Badge>
+  );
 }
 
 export function Field({ label, hint, error, children, htmlFor, className }: { label: ReactNode; hint?: ReactNode; error?: ReactNode; children: ReactNode; htmlFor?: string; className?: string }) {
@@ -137,7 +142,7 @@ export function Field({ label, hint, error, children, htmlFor, className }: { la
 }
 
 const inputCls =
-  'w-full rounded-lg border border-white/15 bg-navy-950/70 px-3 py-2 text-sm text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/30 disabled:opacity-60';
+  'w-full min-w-0 rounded-xl border border-white/12 bg-white/[0.04] px-3 py-2 text-sm text-white placeholder:text-slate-500 transition-colors hover:border-white/20 focus:border-emerald-400 focus:bg-white/[0.06] focus:outline-none focus:ring-2 focus:ring-emerald-400/30 disabled:opacity-60 [&>option]:bg-navy-900';
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...rest }, ref) {
   return <input ref={ref} className={clsx(inputCls, 'h-10', className)} {...rest} />;
@@ -231,7 +236,7 @@ export function Modal({ open, onOpenChange, title, description, children, footer
         <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm" />
         <Dialog.Content
           className={clsx(
-            'fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-white/10 bg-navy-900 p-0 shadow-2xl focus:outline-none',
+            'glass fixed left-1/2 top-1/2 z-50 max-h-[90dvh] w-[calc(100vw-1.5rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-navy-900/95 p-0 shadow-2xl focus:outline-none',
             wide ? 'max-w-4xl' : 'max-w-lg',
           )}
         >
@@ -272,6 +277,7 @@ export function ConfirmButton({
   icon,
   extra,
   className,
+  ariaLabel,
 }: {
   children: ReactNode;
   title: ReactNode;
@@ -287,6 +293,7 @@ export function ConfirmButton({
   icon?: ReactNode;
   extra?: ReactNode;
   className?: string;
+  ariaLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
@@ -295,13 +302,13 @@ export function ConfirmButton({
   return (
     <AlertDialog.Root open={open} onOpenChange={(o) => { setOpen(o); if (!o) setReason(''); }}>
       <AlertDialog.Trigger asChild>
-        <Button variant={buttonVariant} size={size} disabled={disabled} icon={icon} className={className}>
+        <Button variant={buttonVariant} size={size} disabled={disabled} icon={icon} className={className} aria-label={ariaLabel}>
           {children}
         </Button>
       </AlertDialog.Trigger>
       <AlertDialog.Portal>
         <AlertDialog.Overlay className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm" />
-        <AlertDialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-white/10 bg-navy-900 p-5 shadow-2xl">
+        <AlertDialog.Content className="glass fixed left-1/2 top-1/2 z-50 w-[calc(100vw-1.5rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-navy-900/95 p-5 shadow-2xl">
           <AlertDialog.Title className="text-lg font-bold text-white">{title}</AlertDialog.Title>
           <AlertDialog.Description className="mt-2 text-sm text-slate-300">{description ?? 'Please confirm this action.'}</AlertDialog.Description>
           {extra}
@@ -343,12 +350,12 @@ export function ConfirmButton({
 export function Tabs({ tabs, value, onValueChange, className }: { tabs: Array<{ value: string; label: ReactNode; content: ReactNode }>; value?: string; onValueChange?: (v: string) => void; className?: string }) {
   return (
     <RTabs.Root value={value} onValueChange={onValueChange} defaultValue={tabs[0]?.value} className={className}>
-      <RTabs.List className="flex gap-1 overflow-x-auto rounded-xl bg-navy-950/60 p-1" aria-label="Sections">
+      <RTabs.List className="glass flex gap-1 overflow-x-auto rounded-2xl p-1" aria-label="Sections">
         {tabs.map((t) => (
           <RTabs.Trigger
             key={t.value}
             value={t.value}
-            className="flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-slate-300 transition-colors data-[state=active]:bg-navy-700 data-[state=active]:text-white hover:text-white"
+            className="flex-1 whitespace-nowrap rounded-xl px-3 py-2 text-sm font-semibold text-slate-300 transition-all hover:text-white data-[state=active]:bg-gradient-to-r data-[state=active]:from-emerald-500/25 data-[state=active]:to-teal-500/10 data-[state=active]:text-white data-[state=active]:shadow-[inset_0_0_0_1px_rgb(52_211_153/0.35)]"
           >
             {t.label}
           </RTabs.Trigger>
@@ -366,20 +373,20 @@ export function Tabs({ tabs, value, onValueChange, className }: { tabs: Array<{ 
 export function Table({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div className={clsx('overflow-x-auto', className)}>
-      <table className="w-full border-collapse text-left text-sm">{children}</table>
+      <table className="w-full min-w-max border-collapse text-left text-sm">{children}</table>
     </div>
   );
 }
 export function Th({ children, className, ...rest }: React.ThHTMLAttributes<HTMLTableCellElement>) {
   return (
-    <th scope="col" className={clsx('border-b border-white/10 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-400', className)} {...rest}>
+    <th scope="col" className={clsx('whitespace-nowrap border-b border-white/10 bg-white/[0.02] px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400', className)} {...rest}>
       {children}
     </th>
   );
 }
 export function Td({ children, className, ...rest }: React.TdHTMLAttributes<HTMLTableCellElement>) {
   return (
-    <td className={clsx('border-b border-white/5 px-3 py-2 align-middle text-slate-200', className)} {...rest}>
+    <td className={clsx('border-b border-white/[0.05] px-3 py-2.5 align-middle text-slate-200', className)} {...rest}>
       {children}
     </td>
   );
@@ -387,10 +394,14 @@ export function Td({ children, className, ...rest }: React.TdHTMLAttributes<HTML
 
 export function Stat({ label, value, hint, tone = 'white' }: { label: ReactNode; value: ReactNode; hint?: ReactNode; tone?: 'white' | 'emerald' | 'gold' | 'rose' }) {
   const color = { white: 'text-white', emerald: 'text-emerald-300', gold: 'text-gold-300', rose: 'text-rose-300' }[tone];
+  const bar = { white: 'from-sky-400/70', emerald: 'from-emerald-400/80', gold: 'from-gold-400/80', rose: 'from-rose-400/80' }[tone];
   return (
-    <div className="rounded-xl border border-white/10 bg-navy-950/50 px-4 py-3">
-      <div className="text-xs font-medium uppercase tracking-wide text-slate-400">{label}</div>
-      <div className={clsx('tabular mt-1 text-2xl font-extrabold', color)}>{value}</div>
+    <div className="glass glass-hover relative min-w-0 overflow-hidden rounded-2xl px-4 py-3">
+      <div className={clsx('absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r to-transparent', bar)} aria-hidden />
+      <div className="truncate text-[11px] font-semibold uppercase tracking-wider text-slate-400">{label}</div>
+      <div className={clsx('tabular mt-1 truncate text-2xl font-extrabold', color)}>
+        <Bump value={typeof value === 'string' || typeof value === 'number' ? value : undefined}>{value}</Bump>
+      </div>
       {hint && <div className="mt-0.5 text-xs text-slate-400">{hint}</div>}
     </div>
   );
@@ -400,10 +411,28 @@ export function PageHeader({ title, subtitle, actions }: { title: ReactNode; sub
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">{title}</h1>
+        <h1 className="text-gradient text-2xl font-extrabold tracking-tight sm:text-3xl">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-slate-400">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </div>
+  );
+}
+
+/** Plays a short scale/glow "bump" whenever `value` changes (not on first render). */
+export function Bump({ value, children, className }: { value: unknown; children: ReactNode; className?: string }) {
+  const [tick, setTick] = useState(0);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    setTick((t) => t + 1);
+  }, [value]);
+  return (
+    <span key={tick} className={clsx('inline-block', tick > 0 && 'bump', className)}>
+      {children}
+    </span>
   );
 }

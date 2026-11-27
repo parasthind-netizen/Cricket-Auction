@@ -70,14 +70,14 @@ export function RecordBidPanel({ s, run, canControl }: { s: AdminSnapshot; run: 
   };
 
   return (
-    <section className="rounded-2xl border border-white/10 bg-navy-950/40 p-4" aria-label="Record a bid called out in the room">
+    <section className="rounded-2xl border border-gold-400/20 bg-gradient-to-br from-gold-400/[0.06] to-transparent p-4" aria-label="Record a bid called out in the room">
       <h3 className="text-sm font-bold uppercase tracking-wide text-slate-400">Record a bid (called out in the room)</h3>
       <p className="mt-1 text-xs text-slate-400">
         Pick the team, then the amount. Same rules as captains&apos; phones
         {s.rules.allowJumpBids ? `: minimum ${money(next)}, steps of ${money(s.rules.fixedIncrement)}` : `: only ${money(next)}`}. Recorded under your name in the audit log.
       </p>
 
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Team that bid">
+      <div className="mt-3 grid grid-cols-1 gap-2 min-[480px]:grid-cols-2 2xl:grid-cols-3" role="radiogroup" aria-label="Team that bid">
         {s.teams.map((t) => {
           const blocked = blockFor(t);
           return (
@@ -92,11 +92,11 @@ export function RecordBidPanel({ s, run, canControl }: { s: AdminSnapshot; run: 
                 setTeamId(t.id);
               }}
               className={clsx(
-                'flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 text-left text-sm disabled:cursor-not-allowed disabled:opacity-40',
-                teamId === t.id ? 'border-emerald-400 bg-emerald-500/15' : 'border-white/10 bg-navy-900 hover:bg-white/5',
+                'flex min-w-0 items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left text-sm transition-all disabled:cursor-not-allowed disabled:opacity-40',
+                teamId === t.id ? 'border-emerald-400 bg-emerald-500/15 shadow-[0_0_20px_rgb(16_185_129/0.25)]' : 'border-white/10 bg-white/[0.03] hover:border-white/20 hover:bg-white/[0.06]',
               )}
             >
-              <TeamChip team={t} size="sm" />
+              <TeamChip team={t} size="sm" wrap className="min-w-0" />
               <span className="tabular shrink-0 text-[11px] text-slate-400">{blocked ?? `max ${money(t.maxBid)}`}</span>
             </button>
           );

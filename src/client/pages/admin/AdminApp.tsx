@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { NavLink, Route, Routes, useNavigate } from 'react-router';
+import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router';
 import {
   Activity,
   BarChart3,
   CalendarDays,
   ClipboardList,
   Gauge,
+  KeyRound,
   LogOut,
   Menu,
   MonitorPlay,
@@ -71,11 +72,11 @@ function AuctionPicker() {
   const { auctions, auctionId, setAuctionId } = useSelectedAuction();
   if (!auctions.length) return <span className="text-sm text-slate-400">No auctions yet</span>;
   return (
-    <div className="flex items-center gap-2">
-      <label htmlFor="auction-picker" className="hidden text-xs font-semibold uppercase tracking-wide text-slate-400 sm:block">
+    <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
+      <label htmlFor="auction-picker" className="hidden text-xs font-semibold uppercase tracking-wide text-slate-400 md:block">
         Event
       </label>
-      <Select id="auction-picker" value={auctionId ?? ''} onChange={(e) => setAuctionId(e.target.value || null)} className="h-9 w-56 sm:w-72">
+      <Select id="auction-picker" value={auctionId ?? ''} onChange={(e) => setAuctionId(e.target.value || null)} className="h-9 w-full truncate sm:w-72">
         {auctions.map((a) => (
           <option key={a.id} value={a.id}>
             {a.name} · {a.status.toLowerCase()}
@@ -89,6 +90,7 @@ function AuctionPicker() {
 export default function AdminApp() {
   const { me, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [navOpen, setNavOpen] = useState(false);
   const auctionsQ = useQuery({ queryKey: ['auctions'], queryFn: () => api.get<AuctionSummary[]>('/api/admin/auctions'), refetchInterval: 15_000 });
   const [auctionId, setAuctionIdState] = useState<string | null>(() => getLocal('tsa-admin-auction'));
@@ -128,8 +130,8 @@ export default function AdminApp() {
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-gold-400 focus:px-3 focus:py-2 focus:text-navy-950">
           Skip to content
         </a>
-        <aside className={clsx('fixed inset-y-0 left-0 z-40 w-64 transform border-r border-white/10 bg-navy-950/95 backdrop-blur transition-transform lg:static lg:translate-x-0', navOpen ? 'translate-x-0' : '-translate-x-full')} aria-label="Admin navigation">
-          <div className="flex items-center justify-between px-4 py-4">
+        <aside className={clsx('fixed inset-y-0 left-0 z-40 w-64 shrink-0 transform overflow-y-auto border-r border-white/[0.08] bg-navy-950/80 backdrop-blur-xl transition-transform duration-300 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0', navOpen ? 'translate-x-0' : '-translate-x-full')} aria-label="Admin navigation">
+          <div className="flex items-center justify-between px-4 py-5">
             <Wordmark compact />
             <button className="rounded p-1 text-slate-300 lg:hidden" onClick={() => setNavOpen(false)} aria-label="Close menu">
               <X className="size-5" />
@@ -143,42 +145,54 @@ export default function AdminApp() {
                 end={end}
                 onClick={() => setNavOpen(false)}
                 className={({ isActive }) =>
-                  clsx('flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors', isActive ? 'bg-emerald-500/15 text-emerald-300' : 'text-slate-300 hover:bg-white/5 hover:text-white')
+                  clsx(
+                    'group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-all duration-200',
+                    isActive
+                      ? 'bg-gradient-to-r from-emerald-500/20 via-emerald-500/10 to-transparent text-emerald-200 shadow-[inset_0_0_0_1px_rgb(52_211_153/0.25)]'
+                      : 'text-slate-300 hover:translate-x-0.5 hover:bg-white/[0.05] hover:text-white',
+                  )
                 }
               >
-                <Icon className="size-4" aria-hidden />
-                {label}
+                {({ isActive }) => (
+                  <>
+                    {isActive && <span className="absolute inset-y-2 left-0 w-1 rounded-full bg-gradient-to-b from-emerald-300 to-teal-500 shadow-[0_0_12px_rgb(52_211_153/0.8)]" aria-hidden />}
+                    <Icon className={clsx('size-4 transition-colors', isActive ? 'text-emerald-300' : 'text-slate-400 group-hover:text-white')} aria-hidden />
+                    {label}
+                  </>
+                )}
               </NavLink>
             ))}
           </nav>
         </aside>
-        {navOpen && <div className="fixed inset-0 z-30 bg-black/50 lg:hidden" onClick={() => setNavOpen(false)} aria-hidden />}
+        {navOpen && <div className="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm lg:hidden" onClick={() => setNavOpen(false)} aria-hidden />}
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-navy-950/80 px-4 py-3 backdrop-blur">
-            <div className="flex items-center gap-3">
-              <button className="rounded p-1.5 text-slate-200 hover:bg-white/10 lg:hidden" onClick={() => setNavOpen(true)} aria-label="Open menu">
-                <Menu className="size-5" />
-              </button>
-              <AuctionPicker />
-              {ctx.auction && <StatusBadge status={ctx.auction.status} />}
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="hidden text-sm text-slate-300 sm:inline">{me?.user.displayName}</span>
-              <Button variant="ghost" size="sm" onClick={() => navigate('/change-password')}>
-                Password
+          <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-white/[0.08] bg-navy-950/70 px-3 py-2.5 backdrop-blur-xl sm:gap-3 sm:px-4">
+            <button className="shrink-0 rounded-lg p-1.5 text-slate-200 hover:bg-white/10 lg:hidden" onClick={() => setNavOpen(true)} aria-label="Open menu">
+              <Menu className="size-5" />
+            </button>
+            <AuctionPicker />
+            {ctx.auction && (
+              <span className="hidden shrink-0 sm:inline-flex">
+                <StatusBadge status={ctx.auction.status} />
+              </span>
+            )}
+            <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+              <span className="hidden max-w-40 truncate text-sm text-slate-300 xl:inline">{me?.user.displayName}</span>
+              <Button variant="ghost" size="sm" icon={<KeyRound className="size-4" />} aria-label="Change password" title="Change password" onClick={() => navigate('/change-password')}>
+                <span className="hidden md:inline">Password</span>
               </Button>
-              <Button variant="ghost" size="sm" icon={<LogOut className="size-4" />} onClick={() => void logout().then(() => navigate('/login'))}>
-                Sign out
+              <Button variant="ghost" size="sm" icon={<LogOut className="size-4" />} aria-label="Sign out" title="Sign out" onClick={() => void logout().then(() => navigate('/login'))}>
+                <span className="hidden md:inline">Sign out</span>
               </Button>
             </div>
           </header>
           {recovery.length > 0 && (
-            <div role="alert" className="border-b border-amber-400/40 bg-amber-500/15 px-4 py-2 text-sm text-amber-100">
+            <div role="alert" className="border-b border-amber-400/40 bg-gradient-to-r from-amber-500/20 to-amber-500/5 px-4 py-2 text-sm text-amber-100">
               <strong>Recovery review needed:</strong> {recovery.map((r) => r.name).join(', ')} was paused automatically after a service interruption. Open Live Control to review the
               current lot, then resume or settle. <Badge tone="amber">No player was sold during the interruption</Badge>
             </div>
           )}
-          <main id="main" className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6">
+          <main id="main" key={location.pathname} className="page-enter mx-auto max-w-[1600px] px-3 py-5 sm:px-6 sm:py-6">
             <Routes>
               <Route index element={<OverviewPage />} />
               <Route path="auctions" element={<AuctionsPage />} />

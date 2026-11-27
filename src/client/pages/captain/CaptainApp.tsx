@@ -15,7 +15,7 @@ import { newKey } from '../../lib/keys';
 import { useCountdown, useLiveAuction, useRosters } from '../../lib/live';
 import { Wordmark } from '../../components/brand';
 import { Avatar, ConnectionPill, Countdown, moneyOf, PlayerCard, ResultBanner, SoundControls, TeamBudgetGrid, TeamChip } from '../../components/live-widgets';
-import { Button, Card, EmptyState, LoadingBlock, StatusBadge, Tabs } from '../../components/ui';
+import { Bump, Button, Card, EmptyState, LoadingBlock, StatusBadge, Tabs } from '../../components/ui';
 
 interface CaptainAuction {
   auctionId: string;
@@ -41,7 +41,7 @@ function Shell({ children, right }: { children: React.ReactNode; right?: React.R
   const navigate = useNavigate();
   return (
     <div className="stadium min-h-screen">
-      <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-white/10 bg-navy-950/85 px-3 py-2 backdrop-blur">
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-white/[0.08] bg-navy-950/70 px-3 py-2 backdrop-blur-xl">
         <Link to="/captain" aria-label="My auctions">
           <Wordmark compact iconOnlyOnMobile />
         </Link>
@@ -243,7 +243,11 @@ function BidTab({ s, live, remaining, celebrate }: { s: LiveSnapshot; live: Live
       <Card className="flex items-center justify-between gap-3 p-4">
         <div>
           <div className="text-xs uppercase tracking-wide text-slate-400">{lot.highestAmount !== null ? 'Current bid' : 'Opens at'}</div>
-          <div className="tabular display text-4xl font-black text-gold-300" aria-live="polite">{money(lot.highestAmount ?? lot.basePrice)}</div>
+          <div className="tabular display truncate text-3xl font-black sm:text-4xl" aria-live="polite">
+            <Bump value={lot.highestAmount}>
+              <span className="text-gold-shine">{money(lot.highestAmount ?? lot.basePrice)}</span>
+            </Bump>
+          </div>
           <div className="mt-1">{leader ? <TeamChip team={leader} size="sm" /> : <span className="text-sm text-slate-400">No bids yet</span>}</div>
         </div>
         <Countdown remainingMs={remaining} total={s.rules.playerTimerSec} status={lot.status} size={108} />
@@ -265,7 +269,7 @@ function BidTab({ s, live, remaining, celebrate }: { s: LiveSnapshot; live: Live
         </Card>
       )}
       {/* Fixed bid bar: never covered by toasts (toasts are at the top). */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-navy-950/95 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-navy-950/80 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_40px_rgb(0_0_0/0.45)] backdrop-blur-xl">
         <div className="mx-auto max-w-5xl">
           {jump && options.length > 0 && !blocked?.startsWith('Offline') && (
             <div className="mb-2 space-y-2" role="group" aria-label="Choose bid amount">

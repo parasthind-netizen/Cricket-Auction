@@ -6,6 +6,7 @@ import { ROLE_LABELS } from '@shared/types';
 import { formatPoints } from '@shared/format';
 import { LogoMark, StadiumArt } from './brand';
 import { Avatar, Countdown, moneyOf, PlayerCard, ResultBanner, SalesTicker, TeamBudgetGrid, TeamChip } from './live-widgets';
+import { Bump } from './ui';
 import type { ConnState } from '../lib/live';
 
 export interface ProjectorProps {
@@ -27,34 +28,37 @@ export function ProjectorView({ snapshot: s, remainingMs, conn, rosters, celebra
   const completed = status === 'COMPLETED';
   const paused = status === 'PAUSED';
   const done = s.progress.sold + s.progress.unsold;
+  const vh = useViewportHeight(preview ? 1080 : undefined);
+  const avatarSize = Math.round(Math.max(110, Math.min(220, vh * 0.22)));
+  const timerSize = Math.round(Math.max(96, Math.min(180, vh * 0.17)));
   return (
-    <div className={clsx('stadium stadium-beams pitch-lines relative flex flex-col overflow-hidden text-white', preview ? 'h-full' : 'min-h-screen')}>
+    <div className={clsx('stadium pitch-lines relative flex flex-col overflow-hidden text-white', preview ? 'h-full' : 'min-h-dvh lg:h-dvh')}>
       {/* Header */}
-      <header className="relative z-10 flex flex-wrap items-center justify-between gap-4 border-b border-white/10 bg-navy-950/60 px-6 py-3 backdrop-blur">
-        <div className="flex items-center gap-3">
+      <header className="relative z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-white/[0.08] bg-navy-950/60 px-4 py-3 backdrop-blur-xl sm:px-6">
+        <div className="flex min-w-0 items-center gap-3">
           {s.auction.companyLogoUrl ? <img src={s.auction.companyLogoUrl} alt="" className="h-12 w-auto max-w-40 object-contain" /> : <LogoMark className="size-12" />}
-          <div className="leading-tight">
-            <div className="display text-xl font-black uppercase tracking-tight md:text-2xl">{s.auction.name}</div>
+          <div className="min-w-0 leading-tight">
+            <div className="display truncate text-lg font-black uppercase tracking-tight sm:text-xl md:text-2xl">{s.auction.name}</div>
             <div className="text-xs font-semibold uppercase tracking-[0.2em] text-gold-400">
               {s.auction.companyName} · {s.auction.productName.split('—')[0]?.trim()}
               {s.auction.season ? ` · ${s.auction.season}` : ''}
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-4 text-sm">
-          <span className="rounded-full bg-white/10 px-3 py-1 font-bold">Round {s.auction.currentRound}</span>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          <span className="rounded-full border border-white/10 bg-white/10 px-3 py-1 font-bold">Round {s.auction.currentRound}</span>
           <span className="tabular font-semibold text-slate-300">
             {done}/{s.progress.total} auctioned · <span className="text-emerald-300">{s.progress.sold} sold</span> · <span className="text-rose-300">{s.progress.unsold} unsold</span>
           </span>
           {conn !== 'live' && <span className="rounded-full bg-amber-500/20 px-3 py-1 text-xs font-bold text-amber-200">{conn === 'offline' ? 'Offline' : 'Reconnecting…'}</span>}
         </div>
         <div className="absolute inset-x-0 bottom-0 h-1 bg-white/5">
-          <div className="h-full bg-gradient-to-r from-emerald-400 to-gold-400 transition-all" style={{ width: `${s.progress.total ? (done / s.progress.total) * 100 : 0}%` }} />
+          <div className="h-full bg-gradient-to-r from-emerald-400 to-gold-400 shadow-[0_0_12px_rgb(245_197_66/0.6)] transition-all duration-700" style={{ width: `${s.progress.total ? (done / s.progress.total) * 100 : 0}%` }} />
         </div>
       </header>
 
       {/* Main stage */}
-      <main className="relative z-10 flex flex-1 flex-col gap-4 p-4 md:p-6">
+      <main className="relative z-10 flex min-h-0 flex-1 flex-col gap-3 p-3 sm:gap-4 sm:p-4 lg:p-5">
         {s.auction.recoveryRequired || paused ? (
           <StatusScreen icon={<Pause className="size-16 text-amber-300" />} title="Auction paused" subtitle={s.auction.recoveryRequired ? 'A short technical pause — bidding resumes shortly.' : s.auction.pauseReason ?? 'Bidding will resume shortly.'}>
             {lot && <div className="mt-6"><PlayerCard lot={lot} money={money} /></div>}
@@ -65,26 +69,30 @@ export function ProjectorView({ snapshot: s, remainingMs, conn, rosters, celebra
         ) : showSquads || completed ? (
           <FinalSquads snapshot={s} rosters={rosters} />
         ) : lot ? (
-          <div className="grid flex-1 gap-4 lg:grid-cols-[1.35fr_1fr]">
-            <section className="flex flex-col justify-center rounded-3xl border border-white/10 bg-navy-900/70 p-6 md:p-8" aria-label="Current player">
-              <PlayerCard lot={lot} money={money} large />
+          <div className="grid min-h-0 flex-1 gap-3 sm:gap-4 lg:grid-cols-[1.35fr_1fr]">
+            <section className="glass flex min-h-0 min-w-0 flex-col justify-center overflow-hidden rounded-3xl p-5 md:p-7" aria-label="Current player">
+              <PlayerCard lot={lot} money={money} large avatarSize={avatarSize} />
             </section>
-            <section className="flex flex-col gap-4" aria-label="Bidding">
-              <div className={clsx('flex flex-1 flex-col items-center justify-center rounded-3xl border p-6 text-center', leader ? 'border-gold-400/50 bg-gradient-to-b from-gold-400/10 to-transparent animate-glow' : 'border-white/10 bg-navy-900/70')}>
-                <div className="text-sm font-bold uppercase tracking-[0.3em] text-slate-300">{lot.highestAmount !== null ? 'Highest bid' : 'Opening at base price'}</div>
-                <div className="tabular display mt-2 text-6xl font-black text-gold-300 md:text-8xl xl:text-9xl" aria-live="polite">{money(lot.highestAmount ?? lot.basePrice)}</div>
-                <div className="mt-4 min-h-14">{leader ? <TeamChip team={leader} size="lg" /> : <span className="text-xl text-slate-400">Waiting for the first bid</span>}</div>
+            <section className="flex min-h-0 min-w-0 flex-col gap-3 sm:gap-4" aria-label="Bidding">
+              <div className={clsx('flex min-h-0 flex-1 flex-col items-center justify-center rounded-3xl p-5 text-center', leader ? 'glass ring-animated bg-gradient-to-b from-gold-400/15 to-transparent' : 'glass')}>
+                <div className="text-xs font-bold uppercase tracking-[0.3em] text-slate-300 sm:text-sm">{lot.highestAmount !== null ? 'Highest bid' : 'Opening at base price'}</div>
+                <div className="tabular display mt-1 max-w-full font-black leading-none text-[clamp(2.75rem,11vh,8.5rem)]" aria-live="polite">
+                  <Bump value={lot.highestAmount}>
+                    <span className="text-gold-shine">{money(lot.highestAmount ?? lot.basePrice)}</span>
+                  </Bump>
+                </div>
+                <div className="mt-3 min-h-12">{leader ? <Bump value={leader.id}><TeamChip team={leader} size="lg" wrap /></Bump> : <span className="text-lg text-slate-400 sm:text-xl">Waiting for the first bid</span>}</div>
                 <div className="mt-2 text-sm text-slate-400">{s.rules.allowJumpBids ? 'Next bid from' : 'Next bid'} {money(lot.nextBidAmount)} · {lot.bidCount} bids</div>
               </div>
-              <div className="flex items-center justify-center gap-6 rounded-3xl border border-white/10 bg-navy-900/70 p-4">
-                <Countdown remainingMs={remainingMs} total={Math.max(s.rules.playerTimerSec, Math.ceil((lot.remainingMs ?? 0) / 1000))} status={lot.status} size={preview ? 110 : 180} />
+              <div className="glass flex flex-wrap items-center justify-center gap-4 rounded-3xl p-3 sm:gap-6 sm:p-4">
+                <Countdown remainingMs={remainingMs} total={Math.max(s.rules.playerTimerSec, Math.ceil((lot.remainingMs ?? 0) / 1000))} status={lot.status} size={timerSize} />
                 {s.display.showRecentBids && lot.recentBids.length > 0 && (
                   <ol className="space-y-1 text-left text-sm" aria-label="Recent bids">
                     {lot.recentBids.slice(0, 5).map((b) => {
                       const t = s.teams.find((x) => x.id === b.teamId);
                       return (
                         <li key={b.sequence} className="flex items-center gap-2">
-                          <span className="tabular w-20 text-right font-bold text-white">{money(b.amount)}</span>
+                          <span className="tabular w-24 shrink-0 text-right font-bold text-white">{money(b.amount)}</span>
                           <span className="truncate text-slate-300">{t?.shortName ?? ''} {t?.name}</span>
                         </li>
                       );
@@ -101,8 +109,8 @@ export function ProjectorView({ snapshot: s, remainingMs, conn, rosters, celebra
         ) : s.onDeck ? (
           <StatusScreen icon={<Clock className="size-14 text-emerald-300" />} title="Up next" subtitle="Bidding opens shortly">
             <div className="mt-6 flex flex-col items-center gap-4 animate-slide-up">
-              <Avatar name={s.onDeck.playerName} photoUrl={s.onDeck.photoUrl} role={s.onDeck.role} size={200} className="ring-4 ring-emerald-400/50" />
-              <div className="display text-5xl font-black uppercase">{s.onDeck.playerName}</div>
+              <Avatar name={s.onDeck.playerName} photoUrl={s.onDeck.photoUrl} role={s.onDeck.role} size={avatarSize} className="ring-4 ring-emerald-400/50 shadow-[0_0_60px_rgb(16_185_129/0.35)]" />
+              <div className="display text-center text-[clamp(2rem,6vh,3.5rem)] font-black uppercase leading-none">{s.onDeck.playerName}</div>
               <div className="text-xl text-slate-300">{ROLE_LABELS[s.onDeck.role]} · base {money(s.onDeck.basePrice)}</div>
             </div>
           </StatusScreen>
@@ -110,11 +118,11 @@ export function ProjectorView({ snapshot: s, remainingMs, conn, rosters, celebra
           <StatusScreen icon={<StadiumArt className="w-72" />} title={status === 'LIVE' ? 'Next player coming up' : 'Welcome to the auction'} subtitle={status === 'LIVE' ? 'The auctioneer is selecting the next player.' : 'The auction will begin shortly. Grab a seat!'} />
         )}
 
-        {s.display.showBudgets && !(showSquads || completed) && <TeamBudgetGrid snapshot={s} />}
+        {s.display.showBudgets && !(showSquads || completed) && <TeamBudgetGrid snapshot={s} variant="strip" />}
       </main>
 
       {s.display.showSalesTicker && (
-        <footer className="relative z-10 border-t border-white/10 bg-navy-950/80">
+        <footer className="relative z-10 border-t border-white/[0.08] bg-navy-950/70 backdrop-blur-xl">
           <SalesTicker snapshot={s} />
           {s.auction.sponsorText && <div className="border-t border-white/5 px-6 py-1 text-center text-xs text-slate-400">{s.auction.sponsorText}</div>}
         </footer>
@@ -128,9 +136,9 @@ export function ProjectorView({ snapshot: s, remainingMs, conn, rosters, celebra
 
 function StatusScreen({ icon, title, subtitle, children }: { icon: React.ReactNode; title: string; subtitle?: string; children?: React.ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center rounded-3xl border border-white/10 bg-navy-900/60 p-8 text-center">
+    <div className="glass page-enter flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden rounded-3xl p-6 text-center sm:p-8">
       {icon}
-      <h2 className="display mt-4 text-4xl font-black uppercase md:text-6xl">{title}</h2>
+      <h2 className="display text-gradient mt-4 text-3xl font-black uppercase sm:text-4xl md:text-6xl">{title}</h2>
       {subtitle && <p className="mt-2 text-lg text-slate-300 md:text-xl">{subtitle}</p>}
       {children}
     </div>
@@ -144,7 +152,7 @@ export function FinalSquads({ snapshot, rosters }: { snapshot: LiveSnapshot; ros
       {snapshot.teams.map((t) => {
         const players = rosters?.rosters.find((r) => r.teamId === t.id)?.players ?? [];
         return (
-          <div key={t.id} className="rounded-2xl border border-white/10 bg-navy-900/70 p-4">
+          <div key={t.id} className="glass min-w-0 rounded-2xl p-4">
             <div className="flex items-center justify-between">
               <TeamChip team={t} />
               <span className="tabular text-sm text-slate-300">
@@ -189,4 +197,16 @@ export function ScaledPreview({ children }: { children: React.ReactNode }) {
       </div>
     </div>
   );
+}
+
+/** Current viewport height (or a fixed value for scaled previews). */
+function useViewportHeight(fixed?: number) {
+  const [h, setH] = useState(() => fixed ?? (typeof window === 'undefined' ? 1080 : window.innerHeight));
+  useEffect(() => {
+    if (fixed) return;
+    const on = () => setH(window.innerHeight);
+    window.addEventListener('resize', on);
+    return () => window.removeEventListener('resize', on);
+  }, [fixed]);
+  return fixed ?? h;
 }

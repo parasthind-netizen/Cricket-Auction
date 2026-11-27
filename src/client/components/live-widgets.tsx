@@ -37,7 +37,7 @@ export function Avatar({ name, photoUrl, role, size = 48, className }: { name: s
   );
 }
 
-export function TeamChip({ team, size = 'md', className }: { team: Pick<PublicTeam, 'name' | 'shortName' | 'primaryColor' | 'secondaryColor' | 'logoUrl'> | undefined | null; size?: 'sm' | 'md' | 'lg'; className?: string }) {
+export function TeamChip({ team, size = 'md', className, wrap }: { team: Pick<PublicTeam, 'name' | 'shortName' | 'primaryColor' | 'secondaryColor' | 'logoUrl'> | undefined | null; size?: 'sm' | 'md' | 'lg'; className?: string; wrap?: boolean }) {
   if (!team) return <span className="text-slate-400">—</span>;
   const dim = size === 'lg' ? 'size-14 text-lg' : size === 'sm' ? 'size-6 text-[10px]' : 'size-9 text-xs';
   return (
@@ -49,7 +49,7 @@ export function TeamChip({ team, size = 'md', className }: { team: Pick<PublicTe
           {team.shortName}
         </span>
       )}
-      <span className={clsx('truncate font-bold', size === 'lg' ? 'text-2xl' : size === 'sm' ? 'text-xs' : 'text-sm')}>{team.name}</span>
+      <span className={clsx('min-w-0 font-bold leading-tight', wrap ? 'break-words' : 'truncate', size === 'lg' ? 'text-2xl' : size === 'sm' ? 'text-xs' : 'text-sm')}>{team.name}</span>
     </span>
   );
 }
@@ -73,6 +73,11 @@ export function ConnectionPill({ conn, synced }: { conn: ConnState; synced: bool
 }
 
 /** Countdown ring. Plays the final-five-seconds tick only while LIVE on a sound-enabled device. */
+/** Font scale so the countdown text always fits inside its ring. */
+function fitScale(text: string) {
+  return text.length <= 2 ? 0.38 : text.length <= 4 ? 0.27 : 0.22;
+}
+
 export function Countdown({ remainingMs, total, status, size = 160, tick = true }: { remainingMs: number | null; total: number; status: string | undefined; size?: number; tick?: boolean }) {
   const secs = remainingMs === null ? null : Math.ceil(remainingMs / 1000);
   const last = useRef<number | null>(null);
@@ -89,7 +94,7 @@ export function Countdown({ remainingMs, total, status, size = 160, tick = true 
   const r = 44;
   const c = 2 * Math.PI * r;
   return (
-    <div className="relative" style={{ width: size, height: size }} role="timer" aria-label={status === 'PAUSED' ? 'Paused' : `${secs ?? 0} seconds remaining`}>
+    <div className={clsx('relative shrink-0 rounded-full', urgent && 'shadow-[0_0_40px_rgb(244_63_94/0.35)]', status === 'LIVE' && !urgent && 'shadow-[0_0_32px_rgb(16_185_129/0.18)]')} style={{ width: size, height: size }} role="timer" aria-label={status === 'PAUSED' ? 'Paused' : `${secs ?? 0} seconds remaining`}>
       <svg viewBox="0 0 100 100" className="size-full -rotate-90">
         <circle cx="50" cy="50" r={r} stroke="rgb(255 255 255 / 0.1)" strokeWidth="8" fill="none" />
         <circle
@@ -114,7 +119,7 @@ export function Countdown({ remainingMs, total, status, size = 160, tick = true 
             </span>
           </>
         ) : (
-          <span className={clsx('tabular display font-black', urgent ? 'text-rose-300' : 'text-white')} style={{ fontSize: size * 0.36 }}>
+          <span className={clsx('tabular display font-black leading-none', urgent ? 'text-rose-300' : 'text-white')} style={{ fontSize: size * fitScale(formatCountdown(remainingMs)) }}>
             {formatCountdown(remainingMs)}
           </span>
         )}
@@ -127,16 +132,16 @@ export function RoleBadge({ role }: { role: PlayerRole }) {
   return <span className={clsx('inline-flex rounded-full bg-gradient-to-r px-3 py-1 text-xs font-black uppercase tracking-wider text-white', ROLE_COLORS[role])}>{ROLE_LABELS[role]}</span>;
 }
 
-export function PlayerCard({ lot, money, large }: { lot: Pick<PublicLot, 'playerName' | 'role' | 'department' | 'photoUrl' | 'battingStyle' | 'bowlingStyle' | 'profile' | 'basePrice' | 'category'>; money: (v: number) => string; large?: boolean }) {
+export function PlayerCard({ lot, money, large, avatarSize }: { lot: Pick<PublicLot, 'playerName' | 'role' | 'department' | 'photoUrl' | 'battingStyle' | 'bowlingStyle' | 'profile' | 'basePrice' | 'category'>; money: (v: number) => string; large?: boolean; avatarSize?: number }) {
   return (
-    <div className={clsx('flex items-center gap-5', large && 'flex-col text-center lg:flex-row lg:text-left')}>
-      <Avatar name={lot.playerName} photoUrl={lot.photoUrl} role={lot.role} size={large ? 220 : 96} className={large ? 'ring-4 ring-gold-400/60' : ''} />
-      <div className="min-w-0 space-y-2">
+    <div className={clsx('flex items-center gap-4 sm:gap-5', large && 'flex-col text-center lg:flex-row lg:text-left')}>
+      <Avatar name={lot.playerName} photoUrl={lot.photoUrl} role={lot.role} size={avatarSize ?? (large ? 220 : 88)} className={large ? 'ring-4 ring-gold-400/60 shadow-[0_0_50px_rgb(245_197_66/0.25)]' : 'shadow-[0_0_30px_rgb(56_189_248/0.15)]'} />
+      <div className="min-w-0 space-y-1.5 sm:space-y-2">
         <div className="flex flex-wrap items-center gap-2" style={{ justifyContent: large ? 'inherit' : undefined }}>
           <RoleBadge role={lot.role} />
           {lot.category && <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold text-gold-300">{lot.category}</span>}
         </div>
-        <h2 className={clsx('display font-black uppercase leading-none text-white', large ? 'text-5xl xl:text-6xl' : 'text-2xl')}>{lot.playerName}</h2>
+        <h2 className={clsx('display break-words font-black uppercase leading-none text-white', large ? 'text-[clamp(2rem,6.2vh,4.25rem)]' : 'text-xl sm:text-2xl')}>{lot.playerName}</h2>
         {lot.department && <p className={clsx('font-semibold text-slate-300', large ? 'text-xl' : 'text-sm')}>{lot.department}</p>}
         <p className={clsx('text-slate-400', large ? 'text-lg' : 'text-sm')}>{[lot.battingStyle, lot.bowlingStyle].filter(Boolean).join(' · ')}</p>
         {lot.profile && <p className={clsx('italic text-slate-300', large ? 'text-lg' : 'text-sm')}>“{lot.profile}”</p>}
@@ -148,25 +153,26 @@ export function PlayerCard({ lot, money, large }: { lot: Pick<PublicLot, 'player
   );
 }
 
-export function TeamBudgetGrid({ snapshot, highlightTeamId, compact }: { snapshot: LiveSnapshot; highlightTeamId?: string | null; compact?: boolean }) {
+export function TeamBudgetGrid({ snapshot, highlightTeamId, compact, variant = 'grid' }: { snapshot: LiveSnapshot; highlightTeamId?: string | null; compact?: boolean; variant?: 'grid' | 'strip' }) {
   const money = moneyOf(snapshot);
   return (
-    <div className={clsx('grid gap-2', compact ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2 md:grid-cols-3 2xl:grid-cols-6')}>
+    <div className={clsx('grid gap-2', compact ? 'grid-cols-2 sm:grid-cols-3' : variant === 'strip' ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6' : 'grid-cols-2 sm:grid-cols-3')}>
       {snapshot.teams.map((t) => {
         const leading = snapshot.lot?.leadingTeamId === t.id;
         return (
           <div
             key={t.id}
             className={clsx(
-              'rounded-xl border px-3 py-2 transition-colors',
-              leading ? 'border-gold-400/70 bg-gold-400/10' : highlightTeamId === t.id ? 'border-emerald-400/50 bg-emerald-500/10' : 'border-white/10 bg-navy-950/50',
+              'relative min-w-0 overflow-hidden rounded-xl border px-3 py-2 transition-all duration-500',
+              leading ? 'border-gold-400/70 bg-gold-400/10 shadow-[0_0_28px_rgb(245_197_66/0.25)]' : highlightTeamId === t.id ? 'border-emerald-400/50 bg-emerald-500/10' : 'border-white/[0.08] bg-white/[0.03]',
             )}
           >
+            <span className="absolute inset-x-0 top-0 h-0.5 opacity-80" style={{ background: `linear-gradient(90deg, ${t.primaryColor}, transparent)` }} aria-hidden />
             <TeamChip team={t} size="sm" />
             <div className="mt-1.5 flex items-end justify-between gap-2">
-              <div>
+              <div className="min-w-0">
                 <div className="text-[10px] uppercase tracking-wide text-slate-400">Remaining</div>
-                <div className="tabular whitespace-nowrap text-base font-extrabold text-white">{t.remaining === null ? '—' : money(t.remaining)}</div>
+                <div className="tabular truncate text-sm font-extrabold text-white sm:text-base">{t.remaining === null ? '—' : money(t.remaining)}</div>
               </div>
               <div className="text-right">
                 <div className="text-[10px] uppercase tracking-wide text-slate-400">Squad</div>
@@ -200,7 +206,7 @@ export function SalesTicker({ snapshot }: { snapshot: LiveSnapshot }) {
     </span>
   ));
   return (
-    <div className="overflow-hidden py-2" aria-label="Recent sales">
+    <div className="ticker-fade overflow-hidden py-2" aria-label="Recent sales">
       <div className="ticker-track inline-flex">
         {items}
         <span aria-hidden className="inline-flex">
@@ -215,9 +221,9 @@ export function ResultBanner({ result, snapshot, celebrate }: { result: LotResul
   const team = snapshot.teams.find((t) => t.id === result.teamId);
   const money = moneyOf(snapshot);
   return (
-    <div className={clsx('relative overflow-hidden rounded-3xl border p-8 text-center', result.outcome === 'SOLD' ? 'border-gold-400/60 bg-gradient-to-b from-gold-400/20 to-emerald-600/10' : 'border-white/15 bg-navy-900/80', celebrate && 'animate-pop')}>
+    <div className={clsx('glass relative overflow-hidden rounded-3xl p-6 text-center sm:p-8', result.outcome === 'SOLD' ? 'ring-animated bg-gradient-to-b from-gold-400/20 to-emerald-600/10 shadow-[0_0_80px_rgb(245_197_66/0.25)]' : '', celebrate && 'animate-pop')}>
       {celebrate && result.outcome === 'SOLD' && <Confetti colors={[team?.primaryColor ?? '#10b981', team?.secondaryColor ?? '#f5c542', '#ffffff']} />}
-      <div className={clsx('display text-6xl font-black uppercase tracking-tight md:text-8xl', result.outcome === 'SOLD' ? 'text-gold-300' : result.outcome === 'CANCELLED' ? 'text-amber-300' : 'text-slate-300')}>
+      <div className={clsx('display text-5xl font-black uppercase tracking-tight sm:text-6xl md:text-8xl', result.outcome === 'SOLD' ? 'text-gold-shine' : result.outcome === 'CANCELLED' ? 'text-amber-300' : 'text-slate-300')}>
         {result.outcome === 'SOLD' ? 'Sold!' : result.outcome === 'CANCELLED' ? 'Lot cancelled' : 'Unsold'}
       </div>
       <div className="mt-6 flex flex-col items-center gap-4">
