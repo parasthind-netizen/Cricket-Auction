@@ -58,7 +58,7 @@ function Body({ auctionId }: { auctionId: string }) {
       toast.error(errorMessage(e));
     }
   };
-  const musicPlaying = !!(auction.data as unknown as { musicPlaying?: boolean })?.musicPlaying;
+  const musicPlaying = !!auction.data?.musicPlaying;
   return (
     <div className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-2">

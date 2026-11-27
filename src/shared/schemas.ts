@@ -121,6 +121,7 @@ export const ruleSettingsSchema = z
     incrementMode: z.enum(['FIXED', 'BANDS']),
     fixedIncrement: positivePoints,
     incrementBands: z.array(bandSchema).max(20),
+    allowJumpBids: z.boolean(),
     playerTimerSec: z.number().int().min(5).max(600),
     antiSnipeEnabled: z.boolean(),
     antiSnipeWindowSec: z.number().int().min(0).max(120),

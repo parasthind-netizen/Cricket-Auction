@@ -445,6 +445,7 @@ function RulesForm({ auction, onSaved }: { auction: AuctionDetail; onSaved: () =
     defaultTeamBudget: auction.defaultTeamBudget,
     incrementMode: auction.incrementMode,
     fixedIncrement: auction.fixedIncrement,
+    allowJumpBids: auction.allowJumpBids,
     incrementBands: auction.incrementBands,
     playerTimerSec: auction.playerTimerSec,
     antiSnipeEnabled: auction.antiSnipeEnabled,
@@ -507,6 +508,14 @@ function RulesForm({ auction, onSaved }: { auction: AuctionDetail; onSaved: () =
               <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} onClick={() => set('incrementBands', [...f.incrementBands, { fromAmount: (f.incrementBands.at(-1)?.fromAmount ?? 0) + 1000, increment: f.fixedIncrement * 2 }])}>Add band</Button>
             </div>
           )}
+          <div className="md:col-span-3">
+            <Toggle
+              checked={f.allowJumpBids}
+              onChange={(v) => set('allowJumpBids', v)}
+              label="Allow jump bids"
+              description={f.allowJumpBids ? `Captains may bid the next amount or more, in steps of ${f.fixedIncrement} (e.g. 250 → 300 / 400 / 500), up to their budget.` : 'Captains can only bid the exact next amount (base price, then + increment).'}
+            />
+          </div>
           <div className="md:col-span-3">
             <Toggle checked={f.antiSnipeEnabled} onChange={(v) => set('antiSnipeEnabled', v)} label="Anti-sniping" description={`A valid bid with ${f.antiSnipeWindowSec}s or less remaining resets the timer to ${f.antiSnipeResetSec}s.`} />
           </div>

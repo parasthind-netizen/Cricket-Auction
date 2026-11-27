@@ -100,6 +100,9 @@ test('full live auction flow across admin, captains and projector', async ({ bro
 
   const bid2 = c2.getByTestId('bid-button');
   await expect(bid2).toHaveText(/Bid 150 pts/);
+  // Jump bids are on by default: quick amounts are offered above the bid button.
+  await expect(c2.getByRole('group', { name: 'Choose bid amount' }).getByRole('button')).toHaveText(['150 pts', '200 pts', '300 pts', '400 pts']);
+  await c2.screenshot({ path: test.info().outputPath('captain-mobile-jump-options.png') });
   await bid2.click();
   await expect(projector.locator('[aria-live="polite"]', { hasText: '150 pts' }).first()).toBeVisible();
   await expect(projector.getByText('Bravo Bolts').first()).toBeVisible();

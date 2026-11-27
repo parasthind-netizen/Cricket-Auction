@@ -202,7 +202,7 @@ Go to **Reports**, choose a report and preview it. Then download **CSV** or **XL
 ## What captains see
 
 - Their team, remaining purse, squad size, the current player's card, the current bid, the leader, the countdown and recent bids.
-- One big button showing the **exact next amount**, for example **"Bid 250 pts"**. When bidding is not possible it is disabled, with the reason underneath:
+- One big button showing the amount they will bid, for example **"Bid 250 pts"**. With jump bids on (the default), quick buttons above it offer higher amounts (e.g. **250 / 300 / 400 / 500**) and an **Other amount** box; amounts must be in steps of the increment and within their budget. Turn jump bids off in Auctions → Bidding & budget rules if you want fixed steps only. When bidding is not possible the button is disabled, with the reason underneath:
 
 | Reason shown under the button | When |
 |---|---|

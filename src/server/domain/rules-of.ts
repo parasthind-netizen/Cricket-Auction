@@ -10,8 +10,8 @@ export function parseBands(v: unknown): IncrementBand[] {
     .map((b) => ({ fromAmount: b.fromAmount, increment: b.increment }));
 }
 
-export function bidRulesOf(a: Pick<Auction, 'incrementMode' | 'fixedIncrement' | 'incrementBands'>): BidRules {
-  return { incrementMode: a.incrementMode, fixedIncrement: a.fixedIncrement, incrementBands: parseBands(a.incrementBands) };
+export function bidRulesOf(a: Pick<Auction, 'incrementMode' | 'fixedIncrement' | 'incrementBands' | 'allowJumpBids'>): BidRules & { allowJumpBids: boolean } {
+  return { incrementMode: a.incrementMode, fixedIncrement: a.fixedIncrement, incrementBands: parseBands(a.incrementBands), allowJumpBids: a.allowJumpBids };
 }
 
 export function squadRulesOf(

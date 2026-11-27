@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { Gavel, LogOut } from 'lucide-react';
-import { BID_BLOCK_MESSAGES, bidEligibility, reservedFunds } from '@shared/rules';
+import { BID_BLOCK_MESSAGES, bidEligibility, checkBidAmount, quickBidAmounts, reservedFunds } from '@shared/rules';
 import type { LiveSnapshot } from '@shared/types';
 import { ROLE_LABELS } from '@shared/types';
 import { api, errorMessage } from '../../lib/api';
@@ -183,16 +183,34 @@ function BidTab({ s, live, remaining, celebrate }: { s: LiveSnapshot; live: Live
       }),
     [s, lot, team, remaining],
   );
-  const blocked: string | null = live.conn !== 'live' ? BID_BLOCK_MESSAGES.OFFLINE : !live.synced ? BID_BLOCK_MESSAGES.SYNCING : inFlight ? BID_BLOCK_MESSAGES.IN_FLIGHT : elig.ok ? null : BID_BLOCK_MESSAGES[elig.reason];
-  const amount = elig.amount ?? lot?.nextBidAmount ?? null;
+  // Jump bids: the captain may pick a higher amount. The choice resets whenever the price changes,
+  // so a stale selection can never turn into an accidental big jump.
+  const [chosen, setChosen] = useState<number | null>(null);
+  const [custom, setCustom] = useState('');
+  useEffect(() => {
+    setChosen(null);
+    setCustom('');
+  }, [lot?.appearanceId, lot?.lotVersion]);
+  const jump = s.rules.allowJumpBids;
+  const options = elig.ok && jump ? quickBidAmounts(elig.amount, elig.maxBid, s.rules) : [];
+  const amountCheck = elig.ok && chosen !== null ? checkBidAmount(chosen, elig.amount, elig.maxBid, s.rules) : ({ ok: true } as const);
+  const amountProblem = amountCheck.ok
+    ? null
+    : amountCheck.reason === 'INSUFFICIENT_FUNDS'
+      ? `Your maximum is ${money(elig.maxBid)}`
+      : amountCheck.reason === 'INVALID_AMOUNT'
+        ? `Use steps of ${money(s.rules.fixedIncrement)}`
+        : `Minimum bid is ${money(elig.amount ?? 0)}`;
+  const blocked: string | null = live.conn !== 'live' ? BID_BLOCK_MESSAGES.OFFLINE : !live.synced ? BID_BLOCK_MESSAGES.SYNCING : inFlight ? BID_BLOCK_MESSAGES.IN_FLIGHT : elig.ok ? amountProblem : BID_BLOCK_MESSAGES[elig.reason];
+  const amount = chosen ?? elig.amount ?? lot?.nextBidAmount ?? null;
 
   const bid = async () => {
-    if (!lot || !elig.ok || blocked) return;
+    if (!lot || !elig.ok || blocked || amount === null) return;
     setInFlight(true);
     const key = newKey(); // one key per intent; reused automatically if the ack is lost
     try {
-      const r = await live.command({ type: 'BID', appearanceId: lot.appearanceId, amount: elig.amount, expectedLotVersion: lot.lotVersion }, { idempotencyKey: key });
-      if (r.ok) toast.success(`Your bid of ${money(elig.amount)} is the highest`, { duration: 2000 });
+      const r = await live.command({ type: 'BID', appearanceId: lot.appearanceId, amount, expectedLotVersion: lot.lotVersion }, { idempotencyKey: key });
+      if (r.ok) toast.success(`Your bid of ${money(amount)} is the highest`, { duration: 2000 });
       else toast.error(r.error?.message ?? 'Bid rejected');
     } catch (e) {
       toast.error(`${errorMessage(e)} Check the current bid before trying again.`);
@@ -218,7 +236,7 @@ function BidTab({ s, live, remaining, celebrate }: { s: LiveSnapshot; live: Live
   }
 
   return (
-    <div className="space-y-3 pb-28">
+    <div className={clsx('space-y-3', jump ? 'pb-52' : 'pb-28')}>
       <Card className="p-4">
         <PlayerCard lot={lot} money={money} />
       </Card>
@@ -249,6 +267,48 @@ function BidTab({ s, live, remaining, celebrate }: { s: LiveSnapshot; live: Live
       {/* Fixed bid bar: never covered by toasts (toasts are at the top). */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-navy-950/95 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur">
         <div className="mx-auto max-w-5xl">
+          {jump && options.length > 0 && !blocked?.startsWith('Offline') && (
+            <div className="mb-2 space-y-2" role="group" aria-label="Choose bid amount">
+              <div className="flex flex-wrap gap-2">
+                {options.map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={amount === v}
+                    onClick={() => {
+                      audio.click();
+                      setChosen(v === elig.amount ? null : v);
+                      setCustom('');
+                    }}
+                    className={clsx(
+                      'tabular flex-1 rounded-lg border px-2 py-2 text-sm font-bold transition-colors',
+                      amount === v ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200' : 'border-white/15 bg-navy-900 text-slate-200 hover:bg-white/5',
+                    )}
+                  >
+                    {money(v)}
+                  </button>
+                ))}
+              </div>
+              <label className="flex items-center gap-2 text-sm text-slate-300">
+                Other amount
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={elig.amount ?? undefined}
+                  max={elig.maxBid}
+                  step={s.rules.fixedIncrement}
+                  value={custom}
+                  placeholder={String(elig.amount ?? '')}
+                  onChange={(e) => {
+                    setCustom(e.target.value);
+                    setChosen(e.target.value === '' ? null : Number(e.target.value));
+                  }}
+                  className="tabular h-9 w-32 rounded-lg border border-white/15 bg-navy-950 px-2 text-white focus:border-emerald-400 focus:outline-none"
+                  aria-label="Other bid amount"
+                />
+              </label>
+            </div>
+          )}
           <Button
             variant={blocked ? 'secondary' : 'primary'}
             size="xl"

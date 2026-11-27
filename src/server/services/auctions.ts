@@ -23,6 +23,7 @@ const RULE_FIELDS = [
   'incrementMode',
   'fixedIncrement',
   'incrementBands',
+  'allowJumpBids',
   'playerTimerSec',
   'antiSnipeEnabled',
   'antiSnipeWindowSec',
