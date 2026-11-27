@@ -8,7 +8,7 @@ All money is **virtual auction points**. Every action you take is recorded in th
 
 ## 1. Sign in
 
-1. Open the auction website and sign in with your admin username and password.
+1. Open the auction website and sign in as **`admin@techsarasolutions.com`** with the password set by your deployment team.
 2. If your account uses a temporary password, you are asked to choose your own before continuing.
 3. If you forget your password, another administrator can create a **reset link** for you (Settings → Administrators → Reset link).
 

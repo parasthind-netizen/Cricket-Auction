@@ -54,8 +54,8 @@ export function LoginPage() {
   return (
     <AuthShell title="Sign in" subtitle="HR administrators and team captains sign in here. Spectators use the live link shared by the organiser.">
       <form onSubmit={submit} className="space-y-4" noValidate>
-        <Field label="Username" htmlFor="username">
-          <Input id="username" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required autoFocus />
+        <Field label="Username or email" htmlFor="username">
+          <Input id="username" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} required autoFocus />
         </Field>
         <Field label="Password" htmlFor="password">
           <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />

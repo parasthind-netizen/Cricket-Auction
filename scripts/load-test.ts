@@ -25,7 +25,7 @@ const CAPTAINS = Number(arg('captains', '12'));
 const DURATION = Number(arg('duration', '60'));
 const RECONNECT_EVERY = Number(arg('reconnect-every', '5'));
 const RECONNECT_COUNT = Number(arg('reconnect-count', String(Math.max(1, Math.round(SPECTATORS * 0.03)))));
-const ADMIN_USER = process.env.ADMIN_USER ?? 'admin';
+const ADMIN_USER = process.env.ADMIN_USER ?? 'admin@techsarasolutions.com';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? 'DemoAdmin2026';
 const ORIGIN = new URL(BASE).origin;
 

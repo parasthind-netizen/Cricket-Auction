@@ -159,8 +159,8 @@ export const usernameSchema = z
   .trim()
   .toLowerCase()
   .min(3)
-  .max(40)
-  .regex(/^[a-z0-9._-]+$/, 'Use lowercase letters, digits, dot, dash or underscore');
+  .max(120)
+  .regex(/^[a-z0-9._@+-]+$/, 'Use lowercase letters, digits, @, dot, dash or underscore (an email address works)');
 
 export const playerInputSchema = z.object({
   employeeId: z.string().trim().min(1).max(40),

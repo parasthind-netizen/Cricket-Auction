@@ -89,7 +89,7 @@ Open **http://localhost:5173**.
 
 | Demo login (development only) | Username | Password |
 |---|---|---|
-| HR admin | `admin` | `DemoAdmin2026` |
+| HR admin | `admin@techsarasolutions.com` | `DemoAdmin2026` |
 | Captains | `captain1` … `captain6` | `DemoCaptain2026` |
 
 The demo seed refuses to run with `NODE_ENV=production`. The audience link is printed by the seed and is always available under **Admin → Audience Display** (with a QR code and a "Open projector mode" button).
@@ -106,7 +106,7 @@ Production never ships fixed passwords. The first admin is created with the `cre
 | `db:migrate:dev` | `prisma migrate dev`, to author a new migration. Review the generated SQL so it does not drop the hand-written constraints. |
 | `db:generate` | Regenerate the Prisma client (also runs on `postinstall`). |
 | `db:seed:demo` | Load the fictional demo event (development only; needs `DATABASE_URL`). |
-| `db:seed:prod` | Production seed: settings row, plus an optional first admin from `INITIAL_ADMIN_*`. |
+| `db:seed:prod` | Production seed: settings row, plus the fixed primary admin when `INITIAL_ADMIN_PASSWORD` is set. |
 | `admin:create` | Interactive first-admin / extra-admin CLI. |
 | `dev:api` / `dev:worker` / `dev:web` | Run a single process with hot reload. |
 | `build` | `build:web` (Vite → `dist/client`) and `build:server` (esbuild → `dist/server`). |
@@ -165,7 +165,7 @@ docs/                   guides (see below)
 
 The deployment team handles production using [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The target is Docker Compose on an Ubuntu EC2 host, running API, worker, a one-shot migration job, PostgreSQL 18, and Caddy for HTTPS. Only Caddy publishes ports.
 
-Create the first admin with `docker compose run --rm api node dist/server/create-admin.js`, or once through `INITIAL_ADMIN_*` (password change forced at first sign-in). Never use a fixed production password.
+The administrator login is fixed to **`admin@techsarasolutions.com`** (see `src/shared/accounts.ts`); the deployment engineer only sets its password: `docker compose run --rm api node dist/server/create-admin.js`, or once through `INITIAL_ADMIN_PASSWORD` (password change forced at first sign-in). `create-admin --reset-password` recovers a lost password. Never use a fixed production password.
 
 ## Known limitations
 

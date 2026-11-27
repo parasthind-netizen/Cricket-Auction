@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
-const ADMIN = { username: 'admin', password: 'DemoAdmin2026' };
+const ADMIN = { username: 'admin@techsarasolutions.com', password: 'DemoAdmin2026' };
 const CAPTAIN_PASSWORD = 'DemoCaptain2026';
 
 async function login(page: Page, username: string, password: string) {

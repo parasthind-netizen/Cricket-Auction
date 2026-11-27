@@ -30,7 +30,7 @@ const adminCtx = await browser.newContext({ viewport: { width: 1440, height: 900
 const admin = await adminCtx.newPage();
 await admin.goto(`${base}/login`);
 await shot(admin, '01-login');
-await login(admin, 'admin', 'DemoAdmin2026');
+await login(admin, 'admin@techsarasolutions.com', 'DemoAdmin2026');
 for (const [p, name] of [
   ['/admin', '02-overview'],
   ['/admin/auctions', '03-auctions'],

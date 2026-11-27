@@ -8,7 +8,7 @@ Guidance for Claude Code (and humans) working in this repository: **Techsara Pre
 |---|---|
 | Install | `npm install` (runs `prisma generate`) |
 | Run everything locally | `npm run dev` — embedded PostgreSQL :54329 (`.data/pg`), migrations, demo seed, API :3000, worker, Vite :5173 |
-| Demo logins (dev only) | `admin / DemoAdmin2026`, `captain1..captain6 / DemoCaptain2026` |
+| Demo logins (dev only) | `admin@techsarasolutions.com / DemoAdmin2026`, `captain1..captain6 / DemoCaptain2026` |
 | Lint / types | `npm run lint`, `npm run typecheck` |
 | Build | `npm run build` (Vite → `dist/client`, esbuild → `dist/server`) |
 | Unit + integration tests | `npm test` (real PostgreSQL 18 via embedded-postgres on :54330) |
@@ -17,7 +17,7 @@ Guidance for Claude Code (and humans) working in this repository: **Techsara Pre
 | Load test | `npm run load-test -- --base http://localhost:4173 --spectators 300 --captains 12 --duration 60` |
 | New migration | `npm run db:migrate:dev -- --name <name>` then **review the SQL** (see invariants) |
 | Regenerate sounds | `npm run audio:generate` |
-| First admin (prod) | `docker compose run --rm api node dist/server/create-admin.js` |
+| First admin (prod) | `docker compose run --rm api node dist/server/create-admin.js` (login fixed to `admin@techsarasolutions.com`; `--reset-password` to recover) |
 
 Always run vitest through `scripts/vitest.mjs` (the npm scripts do). On Windows a lower-case drive letter in the cwd (`c:\…`) makes Vitest load twice and fail with "failed to find the current suite"; the wrapper upper-cases it.
 
@@ -51,6 +51,7 @@ docs/         ADMIN_GUIDE, AUCTION_RULES, ARCHITECTURE, DEPLOYMENT, LOAD_TEST
 9. **Hand-written DB constraints** live at the end of `prisma/migrations/*_init/migration.sql` (partial unique indexes, CHECKs, extra FKs). Prisma does not know about the partial indexes — review every generated migration and never let it drop them. `tests/integration/reports-imports.test.ts` asserts they exist.
 10. **Sounds/celebrations only from fresh, unseen events** (`src/shared/sync.ts`). Snapshots and replays are silent; rejected bids are never broadcast. Each device unlocks audio itself.
 11. **Archive, don't delete** history (auctions, players, teams, sales, bids, corrections).
+12. **The primary admin login is fixed** to `admin@techsarasolutions.com` (`src/shared/accounts.ts`). Deployment tooling must not offer a way to pick another login, and the account cannot be deactivated. Do not change this without the organisation's approval.
 
 ## Gotchas
 

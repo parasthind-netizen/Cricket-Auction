@@ -51,7 +51,7 @@ run('api', [tsx, 'watch', '--clear-screen=false', 'src/server/main.ts'], '36');
 run('worker', [tsx, 'watch', '--clear-screen=false', 'src/server/worker-main.ts'], '35');
 run('web', ['node_modules/vite/bin/vite.js', '--config', 'vite.config.ts'], '32');
 
-console.log('\n[dev] Open http://localhost:5173  (admin: admin / DemoAdmin2026, captains: captain1..6 / DemoCaptain2026)\n');
+console.log('\n[dev] Open http://localhost:5173  (admin: admin@techsarasolutions.com / DemoAdmin2026, captains: captain1..6 / DemoCaptain2026)\n');
 
 let stopping = false;
 async function stop() {

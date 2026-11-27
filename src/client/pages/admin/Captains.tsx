@@ -141,7 +141,7 @@ function CreateUserDialog({ role, onClose, onCreated }: { role: 'ADMIN' | 'CAPTA
       }}>Create account</Button></>}>
       <div className="space-y-4">
         <Field label="Display name" htmlFor="ud"><Input id="ud" value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></Field>
-        <Field label="Username" htmlFor="uu" hint="Lowercase letters, digits, dot, dash or underscore."><Input id="uu" value={username} onChange={(e) => setUsername(e.target.value.toLowerCase())} autoComplete="off" /></Field>
+        <Field label="Username" htmlFor="uu" hint="Lowercase letters, digits, @, dot, dash or underscore. An email address works."><Input id="uu" value={username} onChange={(e) => setUsername(e.target.value.toLowerCase())} autoComplete="off" /></Field>
         <Field label="Email (optional, not used for sending)" htmlFor="ue"><Input id="ue" type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         {error && <ErrorNote>{error}</ErrorNote>}
       </div>

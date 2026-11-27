@@ -12,7 +12,7 @@ import { AppError } from '../../errors';
 import { changeOwnPassword } from '../../services/users';
 import { actorOf, body, requireUser } from '../middleware';
 
-const loginSchema = z.object({ username: z.string().trim().toLowerCase().min(1).max(60), password: z.string().min(1).max(200) });
+const loginSchema = z.object({ username: z.string().trim().toLowerCase().min(1).max(120), password: z.string().min(1).max(200) });
 
 export function setSessionCookie(ctx: Ctx, res: Response, token: string) {
   res.cookie(sessionCookieName(ctx.config), token, {

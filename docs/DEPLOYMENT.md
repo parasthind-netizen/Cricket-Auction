@@ -76,13 +76,15 @@ docker compose up -d
 docker compose ps                     # api/worker healthy, caddy up
 ```
 
-Create the first administrator (interactive, password not echoed):
+Create the first administrator. **The login is fixed to `admin@techsarasolutions.com`** — it is set by the organisation and cannot be chosen during deployment. The CLI only asks for the password (interactive, not echoed):
 
 ```bash
 docker compose run --rm api node dist/server/create-admin.js
 ```
 
-Alternative: set `INITIAL_ADMIN_USERNAME` / `INITIAL_ADMIN_PASSWORD` in `.env` before the first `migrate`; it is used only when no admin exists and forces a password change at first sign-in. Remove both values afterwards.
+Alternative: set a temporary `INITIAL_ADMIN_PASSWORD` in `.env` before the first `migrate`; it creates `admin@techsarasolutions.com` only when no admin exists and forces a password change at first sign-in. Remove the value afterwards. (`INITIAL_ADMIN_USERNAME` is no longer supported and is ignored.)
+
+Lost the admin password? Run `docker compose run --rm api node dist/server/create-admin.js --reset-password` (sets a new password and signs out all its sessions). HR can then hand the account over; extra administrators are added from **Settings → Administrators**.
 
 Open `https://auction.yourcompany.com`, sign in, change the password. **No demo data exists in production** (the demo seed refuses to run with `NODE_ENV=production`).
 
@@ -186,5 +188,5 @@ Resource and log limits are set in `docker-compose.yml` (json-file logs 10 MB ×
 - [ ] Backup taken and a restore drill done on staging.
 - [ ] Load test run against staging or the real host before the event.
 - [ ] Security group: only 80/443 public; SSH restricted or SSM only.
-- [ ] `.env` secrets stored safely; `INITIAL_ADMIN_*` removed.
+- [ ] `.env` secrets stored safely; `INITIAL_ADMIN_PASSWORD` removed.
 - [ ] Admin can sign in; organisers have the admin quick-start guide (`docs/ADMIN_GUIDE.md`).

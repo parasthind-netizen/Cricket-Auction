@@ -60,7 +60,6 @@ services:
     command: ["sh", "-c", "npx prisma migrate deploy && node dist/server/seed-production.js"]
     environment:
       <<: *app-env
-      INITIAL_ADMIN_USERNAME: ${INITIAL_ADMIN_USERNAME:-}
       INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-}
     depends_on:
       db:

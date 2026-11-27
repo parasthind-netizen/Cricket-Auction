@@ -1,4 +1,5 @@
 /** Admin and captain accounts. Temporary passwords must be changed on first login. */
+import { PRIMARY_ADMIN_USERNAME } from '@shared/accounts';
 import { passwordSchema, usernameSchema } from '@shared/schemas';
 import { z } from 'zod';
 import { isUniqueViolation } from '../db';
@@ -65,6 +66,7 @@ export async function updateUser(ctx: Ctx, actor: Actor, userId: string, input: 
   const before = await ctx.db.user.findUnique({ where: { id: userId } });
   if (!before) throw notFound('User');
   if (data.isActive === false && userId === actor.userId) throw validation('You cannot deactivate your own account');
+  if (data.isActive === false && before.username === PRIMARY_ADMIN_USERNAME) throw validation(`${PRIMARY_ADMIN_USERNAME} is the primary administrator and cannot be deactivated`);
   if (data.isActive === false && before.role === 'ADMIN') {
     const admins = await ctx.db.user.count({ where: { role: 'ADMIN', isActive: true } });
     if (admins <= 1) throw validation('At least one active administrator is required');

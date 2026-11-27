@@ -3,6 +3,7 @@
  * Creates fictional players, 6 teams, captains and a ready-to-start auction.
  * Demo credentials are printed at the end and exist only in this dev database.
  */
+import { PRIMARY_ADMIN_USERNAME } from '../src/shared/accounts';
 import { loadConfig } from '../src/server/config';
 import { createDb } from '../src/server/db';
 import type { Actor } from '../src/server/domain/context';
@@ -13,7 +14,7 @@ import { enrollPlayers } from '../src/server/services/enrollment';
 import { createTeam } from '../src/server/services/teams';
 import { createUser } from '../src/server/services/users';
 
-export const DEMO_ADMIN = { username: 'admin', password: 'DemoAdmin2026' };
+export const DEMO_ADMIN = { username: PRIMARY_ADMIN_USERNAME, password: 'DemoAdmin2026' };
 export const DEMO_CAPTAIN_PASSWORD = 'DemoCaptain2026';
 
 const FIRST = ['Aarav', 'Vihaan', 'Ishaan', 'Kabir', 'Reyansh', 'Arjun', 'Advait', 'Dhruv', 'Ananya', 'Diya', 'Meera', 'Saanvi', 'Riya', 'Kiara', 'Tara', 'Nisha', 'Rohan', 'Karan', 'Neel', 'Yash', 'Aditi', 'Pooja', 'Sneha', 'Ira'];
@@ -37,6 +38,12 @@ export async function seedDemo(databaseUrl: string, log = console.log) {
   const { db, pool } = createDb(databaseUrl, 5);
   const ctx = { db, log: createLogger('silent', 'seed'), config };
   try {
+    // Older dev databases used the login 'admin': rename it to the current demo admin login.
+    const legacy = await db.user.findUnique({ where: { username: 'admin' } });
+    if (legacy?.displayName === 'HR Admin (demo)' && !(await db.user.findUnique({ where: { username: DEMO_ADMIN.username } }))) {
+      await db.user.update({ where: { id: legacy.id }, data: { username: DEMO_ADMIN.username } });
+      log(`Demo admin login renamed to ${DEMO_ADMIN.username}`);
+    }
     if ((await db.user.count()) > 0) {
       log('Database already has users; demo seed skipped.');
       return;
