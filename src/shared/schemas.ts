@@ -31,6 +31,13 @@ export const adminCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('AUCTION_COMPLETE') }),
   z.object({ type: z.literal('LOT_SELECT'), appearanceId: id.nullable() }),
   z.object({ type: z.literal('LOT_START'), appearanceId: id }),
+  z.object({
+    type: z.literal('ADMIN_BID'),
+    appearanceId: id,
+    teamId: id,
+    amount: positivePoints,
+    expectedLotVersion: z.number().int().min(0),
+  }),
   z.object({ type: z.literal('LOT_ADD_TIME'), appearanceId: id, seconds: z.number().int().min(1).max(600) }),
   z.object({ type: z.literal('LOT_CLOSE'), appearanceId: id, expectedLotVersion: z.number().int().min(0) }),
   z.object({ type: z.literal('LOT_MARK_UNSOLD'), appearanceId: id, expectedLotVersion: z.number().int().min(0) }),

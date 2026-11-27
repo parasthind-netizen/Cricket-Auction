@@ -88,16 +88,29 @@ async function handleBid(h: HandlerCtx, cmd: BidCommand): Promise<HandlerResult>
   if (!membership) rejectBid('NOT_CAPTAIN');
   const user = await tx.user.findUnique({ where: { id: actor.userId }, select: { isActive: true } });
   if (!user?.isActive) rejectBid('NOT_CAPTAIN');
+  return placeBid(h, membership.id, cmd, 'CAPTAIN');
+}
 
+/**
+ * Shared bid placement for captain bids and admin-recorded (called-out) bids.
+ * Every rule is identical; only the source of the team id differs.
+ */
+async function placeBid(
+  h: HandlerCtx,
+  teamId: string,
+  cmd: { appearanceId: string; amount: number; expectedLotVersion: number },
+  source: 'CAPTAIN' | 'ADMIN',
+): Promise<HandlerResult> {
+  const { tx, actor, auction } = h;
   if (auction.recoveryRequired) rejectBid('RECOVERY');
   if (auction.status === 'PAUSED') rejectBid('AUCTION_PAUSED');
   if (auction.status !== 'LIVE') rejectBid('LOT_NOT_LIVE');
   if (!auction.activeAppearanceId || auction.activeAppearanceId !== cmd.appearanceId) rejectBid('WRONG_LOT');
 
   await lockAppearanceRow(tx, cmd.appearanceId);
-  await lockTeamRows(tx, [membership.id]);
+  await lockTeamRows(tx, [teamId]);
   const lot = await tx.appearance.findUniqueOrThrow({ where: { id: cmd.appearanceId } });
-  const team = await tx.team.findUniqueOrThrow({ where: { id: membership.id } });
+  const team = await tx.team.findUniqueOrThrow({ where: { id: teamId } });
 
   if (lot.status === 'PAUSED') rejectBid('AUCTION_PAUSED');
   if (lot.status !== 'LIVE' || !lot.deadlineAt) rejectBid('LOT_NOT_LIVE');
@@ -145,7 +158,7 @@ async function handleBid(h: HandlerCtx, cmd: BidCommand): Promise<HandlerResult>
       auctionId: auction.id,
       appearanceId: lot.id,
       teamId: team.id,
-      userId: actor.userId,
+      userId: actor.userId!,
       amount: cmd.amount,
       sequence,
       idempotencyKey: h.idempotencyKey,
@@ -184,9 +197,18 @@ async function handleBid(h: HandlerCtx, cmd: BidCommand): Promise<HandlerResult>
     tx,
     auction.id,
     'BID_ACCEPTED',
-    { appearanceId: lot.id, teamId: team.id, amount: cmd.amount, sequence, extended },
+    { appearanceId: lot.id, teamId: team.id, amount: cmd.amount, sequence, extended, enteredBy: source },
     actor.userId,
   );
+  if (source === 'ADMIN') {
+    await writeAudit(tx, actor, {
+      action: 'bid.recordedByAdmin',
+      auctionId: auction.id,
+      entityType: 'Bid',
+      entityId: bid.id,
+      after: { team: team.name, amount: cmd.amount, player: lot.playerName, sequence },
+    });
+  }
   return {
     version,
     data: {
@@ -379,6 +401,14 @@ async function handleAdmin(h: HandlerCtx, cmd: AdminCommand): Promise<HandlerRes
 
     case 'LOT_START':
       return startLot(h, cmd.appearanceId);
+
+    case 'ADMIN_BID': {
+      // A bid called out in the room, recorded by the auctioneer for a team. Same validation as captain bids.
+      if (!actor.userId) throw forbidden('Only a signed-in administrator can record bids');
+      const team = await tx.team.findFirst({ where: { id: cmd.teamId, auctionId: auction.id, archivedAt: null }, select: { id: true } });
+      if (!team) throw notFound('Team');
+      return placeBid(h, team.id, cmd, 'ADMIN');
+    }
 
     case 'ADVANCE_NEXT': {
       requireStatus(auction, ['LIVE', 'PAUSED'], 'advance');

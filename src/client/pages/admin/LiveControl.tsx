@@ -3,6 +3,7 @@ import clsx from 'clsx';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { AlertTriangle, ArrowDown, ArrowUp, Ban, ChevronsRight, Clock, Copy, ExternalLink, Gavel, Music2, Pause, Play, Plus, RotateCcw, Shuffle, SkipForward, Square, Users } from 'lucide-react';
+import { RecordBidPanel } from './RecordBidPanel';
 import type { AnyCommand } from '@shared/schemas';
 import type { AdminSnapshot } from '@shared/types';
 import { ROLE_LABELS } from '@shared/types';
@@ -291,6 +292,7 @@ function CurrentLot({ s, remaining, run, canControl }: { s: AdminSnapshot; remai
           Cancel lot
         </ConfirmButton>
       </div>
+      <RecordBidPanel s={s} run={run} canControl={canControl} />
       <div>
         <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-slate-400">Bids on this lot</h3>
         {s.lotBids.length === 0 ? (
@@ -302,7 +304,7 @@ function CurrentLot({ s, remaining, run, canControl }: { s: AdminSnapshot; remai
                 <span className="tabular w-8 text-slate-500">#{b.sequence}</span>
                 <span className="tabular w-24 font-bold text-white">{money(b.amount)}</span>
                 <span className="flex-1 truncate text-slate-200">{b.teamName}</span>
-                <span className="truncate text-xs text-slate-400">{b.captainName}</span>
+                <span className="truncate text-xs text-slate-400">{b.enteredByAdmin ? `recorded by ${b.captainName}` : b.captainName}</span>
                 <span className="text-xs text-slate-500">{new Date(b.at).toLocaleTimeString()}</span>
               </li>
             ))}

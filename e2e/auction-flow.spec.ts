@@ -167,3 +167,41 @@ test('captain cannot open admin pages; audience link without session is refused'
   await anon.goto('/live/not-a-real-token-value-123456');
   await expect(anon.getByText('Link not available')).toBeVisible();
 });
+
+test('admin records bids called out in the room and the projector shows them', async ({ browser }) => {
+  const admin = await newContextPage(browser, { viewport: { width: 1440, height: 1000 } });
+  await login(admin, ADMIN.username, ADMIN.password);
+  const stamp = Date.now().toString().slice(-6);
+  const auction = await apiCall(admin, 'POST', '/api/admin/auctions', { name: `Room Auction ${stamp}` });
+  for (const [name, short] of [['Hall Hawks', 'HH'], ['Desk Dragons', 'DD']]) {
+    await apiCall(admin, 'POST', `/api/admin/auctions/${auction.id}/teams`, { name, shortName: short, primaryColor: '#0f766e', secondaryColor: '#fde68a', initialBudget: 10000 });
+  }
+  const players = await (await admin.request.get('/api/admin/players?pageSize=2&q=Kabir')).json();
+  await apiCall(admin, 'POST', `/api/admin/auctions/${auction.id}/enrollments`, { playerIds: players.items.map((p: { id: string }) => p.id) });
+  await apiCall(admin, 'POST', `/api/admin/auctions/${auction.id}/activate`, {});
+  await apiCall(admin, 'POST', `/api/admin/auctions/${auction.id}/commands`, { idempotencyKey: `start${stamp}aa`, command: { type: 'AUCTION_START' } });
+  const snap = await (await admin.request.get(`/api/admin/auctions/${auction.id}/snapshot`)).json();
+  await apiCall(admin, 'POST', `/api/admin/auctions/${auction.id}/commands`, { idempotencyKey: `lot${stamp}aaaa`, command: { type: 'LOT_START', appearanceId: snap.queue[0].appearanceId } });
+  const link = await (await admin.request.get(`/api/admin/auctions/${auction.id}/audience-link`)).json();
+
+  const projector = await newContextPage(browser, { viewport: { width: 1920, height: 1080 } });
+  await projector.goto(new URL(link.url).pathname);
+
+  await admin.goto('/admin/live');
+  await admin.locator('#auction-picker').selectOption(auction.id);
+  const panel = admin.getByRole('region', { name: 'Record a bid called out in the room' });
+  await panel.getByRole('radio', { name: /Hall Hawks/ }).click();
+  await panel.getByLabel('Other amount to record').fill('1000');
+  await expect(admin.getByTestId('record-bid')).toHaveText(/Record Hall Hawks — 1,000 pts/);
+  await admin.getByTestId('record-bid').click();
+  await expect(projector.locator('[aria-live="polite"]', { hasText: '1,000 pts' }).first()).toBeVisible();
+  await expect(projector.getByText('Hall Hawks').first()).toBeVisible();
+
+  await panel.getByRole('radio', { name: /Desk Dragons/ }).click();
+  await panel.getByLabel('Other amount to record').fill('2000');
+  await admin.getByTestId('record-bid').click();
+  await expect(projector.locator('[aria-live="polite"]', { hasText: '2,000 pts' }).first()).toBeVisible();
+  await expect(admin.getByText(/recorded by/).first()).toBeVisible();
+  await admin.screenshot({ path: test.info().outputPath('admin-record-bid.png'), fullPage: true });
+  await projector.screenshot({ path: test.info().outputPath('projector-recorded-bid.png') });
+});

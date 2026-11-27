@@ -221,6 +221,8 @@ export interface AdminLotBid extends LotBid {
   id: string;
   teamName: string;
   captainName: string;
+  /** Recorded by an administrator for a bid called out in the room. */
+  enteredByAdmin: boolean;
 }
 
 export interface ConnectionInfo {

@@ -57,7 +57,7 @@ export async function buildSnapshot(ctx: Ctx, auctionId: string, audience: Audie
             where: { appearanceId: lot.id },
             orderBy: { sequence: 'desc' },
             take: isAdmin ? 100 : 10,
-            include: isAdmin ? { user: { select: { displayName: true } } } : undefined,
+            include: isAdmin ? { user: { select: { displayName: true, role: true } } } : undefined,
           })
         : [];
 
@@ -246,6 +246,7 @@ export async function buildSnapshot(ctx: Ctx, auctionId: string, audience: Audie
           teamId: b.teamId,
           teamName: teamName.get(b.teamId) ?? '?',
           captainName: (b as unknown as { user?: { displayName: string } }).user?.displayName ?? '?',
+          enteredByAdmin: (b as unknown as { user?: { role: string } }).user?.role === 'ADMIN',
           amount: b.amount,
           at: b.createdAt.toISOString(),
           sequence: b.sequence,

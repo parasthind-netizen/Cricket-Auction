@@ -94,6 +94,39 @@ describe('jump bids (captains choose a higher amount)', () => {
   });
 });
 
+describe('bids recorded by the admin (called out in the room)', () => {
+  it('records 500, 1000, 2000 for teams with the same rules as captain bids, and audits them', async () => {
+    const f = await seedAuction(ctx, { budget: 5000 });
+    const other = await seedAuction(ctx, { adminActor: f.admin });
+    const lotId = await startNext(ctx, f);
+    const rec = async (teamIdx: number, amount: number, teamId = f.teamIds[teamIdx]!) =>
+      run(ctx, f.admin, f.auctionId, { type: 'ADMIN_BID', appearanceId: lotId, teamId, amount, expectedLotVersion: (await lotState(ctx, lotId)).version });
+
+    expect((await rec(0, 500)).ok).toBe(true);
+    expect((await rec(0, 1000)).error?.reason).toBe('ALREADY_LEADING');
+    expect((await rec(1, 1000)).ok).toBe(true);
+    expect((await rec(2, 1500)).ok).toBe(true);
+    expect((await rec(0, 1700 + 25)).error?.reason).toBe('INVALID_AMOUNT');
+    expect((await rec(0, 1200)).error?.reason).toBe('STALE_AMOUNT');
+    expect((await rec(0, 5050)).error?.reason).toBe('INSUFFICIENT_FUNDS');
+    expect((await rec(0, 2000)).ok).toBe(true);
+    // A team from a different event is refused.
+    await expect(rec(0, 2500, other.teamIds[0]!)).rejects.toThrow(/Team not found/);
+    // Captains cannot use the admin command.
+    await expect(run(ctx, f.captains[1]!, f.auctionId, { type: 'ADMIN_BID', appearanceId: lotId, teamId: f.teamIds[1]!, amount: 2500, expectedLotVersion: 0 })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+
+    const lot = await lotState(ctx, lotId);
+    expect(lot.highestAmount).toBe(2000);
+    expect(lot.leadingTeamId).toBe(f.teamIds[0]);
+    const bids = await ctx.db.bid.findMany({ where: { appearanceId: lotId }, orderBy: { sequence: 'asc' } });
+    expect(bids.map((b) => b.amount)).toEqual([500, 1000, 1500, 2000]);
+    expect(bids.every((b) => b.userId === f.admin.userId)).toBe(true);
+    expect(await ctx.db.auditLog.count({ where: { action: 'bid.recordedByAdmin', auctionId: f.auctionId } })).toBe(4);
+    // Captains can keep bidding on top of an admin-recorded bid.
+    expect((await bidNext(ctx, f, f.captains[1]!, lotId, { amount: 2050 })).ok).toBe(true);
+  });
+});
+
 describe('concurrency (criteria 2, 4)', () => {
   it('equal concurrent bids produce exactly one accepted leader', async () => {
     const f = await seedAuction(ctx, { teams: 4 });
