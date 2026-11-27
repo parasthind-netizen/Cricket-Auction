@@ -45,7 +45,7 @@ The reason is shown under the bid button.
 | Timer ends with a leader | **SOLD** to the leading team for its bid |
 | Timer ends with no bids | **UNSOLD** |
 | Admin "Close bidding & settle" | Same as timer end, at the current state. If a new bid arrived after the admin looked, the close is rejected and must be confirmed again |
-| Admin "Mark unsold" | Only allowed when there are **no** valid bids |
+| Admin "Mark unsold" | Always allowed (auctioneer override). With bids, the highest bid is set aside: no purchase, nobody charged, bids stay in history, and the audit log records the set-aside bid. A stale confirmation (the lot changed meanwhile) is rejected |
 | Admin "Cancel lot" (reason required) | No purchase. Bids stay in history. The player can be put back in the queue or left unsold |
 
 The result stays on screen until the admin presses **Next player**, or until the automatic advance delay if the event uses automatic advance.

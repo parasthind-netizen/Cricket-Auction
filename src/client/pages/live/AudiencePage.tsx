@@ -123,10 +123,40 @@ function LiveAudience({ auctionId, projector, onLost }: { auctionId: string; pro
 
   if (!s) return <Centered><LoadingBlock label="Connecting…" /></Centered>;
   const canShowSquads = s.display.showRosters && (s.display.showFinalSquads || s.auction.status !== 'COMPLETED');
+  const hideControls = projector && !controlsVisible;
+  const controlButtons = (
+    <>
+      <SoundControls compact />
+      {canShowSquads && (
+        <Button size="sm" variant={squads ? 'secondary' : 'ghost'} icon={<Users className="size-4" />} aria-pressed={squads} onClick={() => setSquads((v) => !v)}>
+          Squads
+        </Button>
+      )}
+      <Button
+        size="sm"
+        variant="ghost"
+        icon={fullscreen ? <Minimize className="size-4" /> : <Maximize className="size-4" />}
+        aria-label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+        onClick={() => (document.fullscreenElement ? void document.exitFullscreen() : void document.documentElement.requestFullscreen?.().catch(() => {}))}
+      />
+    </>
+  );
 
   return (
     <div className={projector && !controlsVisible ? 'cursor-none' : undefined}>
-      <ProjectorView snapshot={s} remainingMs={remaining} conn={live.conn} rosters={rosters} celebrate={celebrate} showSquads={squads} />
+      <ProjectorView
+        snapshot={s}
+        remainingMs={remaining}
+        conn={live.conn}
+        rosters={rosters}
+        celebrate={celebrate}
+        showSquads={squads}
+        controls={
+          <div className={`flex items-center gap-2 transition-opacity ${hideControls ? 'pointer-events-none opacity-0' : 'opacity-100'}`} role="toolbar" aria-label="Display controls">
+            {controlButtons}
+          </div>
+        }
+      />
       {/* Enable-sound call to action (each device must unlock audio itself). */}
       {projector && !sound.unlocked && !soundSkipped && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/70 p-4 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="sound-title">
@@ -145,20 +175,9 @@ function LiveAudience({ auctionId, projector, onLost }: { auctionId: string; pro
           </div>
         </div>
       )}
-      <div className={`glass fixed bottom-14 right-3 z-40 flex flex-wrap items-center gap-2 rounded-2xl p-2 transition-opacity ${controlsVisible || !projector ? 'opacity-100' : 'pointer-events-none opacity-0'}`} role="toolbar" aria-label="Display controls">
-        <SoundControls compact />
-        {canShowSquads && (
-          <Button size="sm" variant={squads ? 'secondary' : 'ghost'} icon={<Users className="size-4" />} aria-pressed={squads} onClick={() => setSquads((v) => !v)}>
-            Squads
-          </Button>
-        )}
-        <Button
-          size="sm"
-          variant="ghost"
-          icon={fullscreen ? <Minimize className="size-4" /> : <Maximize className="size-4" />}
-          aria-label={fullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-          onClick={() => (document.fullscreenElement ? void document.exitFullscreen() : void document.documentElement.requestFullscreen?.().catch(() => {}))}
-        />
+      {/* Phones and tablets: floating controls. Large screens show them in the projector's bottom bar. */}
+      <div className={`glass fixed bottom-14 right-3 z-40 flex flex-wrap items-center gap-2 rounded-2xl p-2 transition-opacity lg:hidden ${hideControls ? 'pointer-events-none opacity-0' : 'opacity-100'}`} role="toolbar" aria-label="Display controls">
+        {controlButtons}
       </div>
     </div>
   );

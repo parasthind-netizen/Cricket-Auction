@@ -162,6 +162,7 @@ export function TeamBudgetGrid({ snapshot, highlightTeamId, compact, variant = '
         return (
           <div
             key={t.id}
+            data-testid="team-budget"
             className={clsx(
               'relative min-w-0 overflow-hidden rounded-xl border px-3 py-2 transition-all duration-500',
               leading ? 'border-gold-400/70 bg-gold-400/10 shadow-[0_0_28px_rgb(245_197_66/0.25)]' : highlightTeamId === t.id ? 'border-emerald-400/50 bg-emerald-500/10' : 'border-white/[0.08] bg-white/[0.03]',
@@ -172,7 +173,7 @@ export function TeamBudgetGrid({ snapshot, highlightTeamId, compact, variant = '
             <div className="mt-1.5 flex items-end justify-between gap-2">
               <div className="min-w-0">
                 <div className="text-[10px] uppercase tracking-wide text-slate-400">Remaining</div>
-                <div className="tabular truncate text-sm font-extrabold text-white sm:text-base">{t.remaining === null ? '—' : money(t.remaining)}</div>
+                <div data-testid="team-remaining" className="tabular truncate text-sm font-extrabold text-white sm:text-base">{t.remaining === null ? '—' : money(t.remaining)}</div>
               </div>
               <div className="text-right">
                 <div className="text-[10px] uppercase tracking-wide text-slate-400">Squad</div>
@@ -217,22 +218,39 @@ export function SalesTicker({ snapshot }: { snapshot: LiveSnapshot }) {
   );
 }
 
-export function ResultBanner({ result, snapshot, celebrate }: { result: LotResult; snapshot: LiveSnapshot; celebrate?: boolean }) {
+/**
+ * SOLD / UNSOLD banner. On the projector pass `fitHeight` (viewport height in
+ * CSS px): sizes then scale with the screen so the banner never pushes the team
+ * budgets off short or display-scaled screens (e.g. a laptop at 150 %).
+ */
+export function ResultBanner({ result, snapshot, celebrate, fitHeight }: { result: LotResult; snapshot: LiveSnapshot; celebrate?: boolean; fitHeight?: number }) {
   const team = snapshot.teams.find((t) => t.id === result.teamId);
   const money = moneyOf(snapshot);
+  const fit = fitHeight ? (ratio: number, min: number, max: number) => Math.round(Math.max(min, Math.min(max, fitHeight * ratio))) : null;
   return (
-    <div className={clsx('glass relative overflow-hidden rounded-3xl p-6 text-center sm:p-8', result.outcome === 'SOLD' ? 'ring-animated bg-gradient-to-b from-gold-400/20 to-emerald-600/10 shadow-[0_0_80px_rgb(245_197_66/0.25)]' : '', celebrate && 'animate-pop')}>
+    <div
+      data-testid="result-banner"
+      className={clsx('glass relative overflow-hidden rounded-3xl text-center', !fit && 'p-6 sm:p-8', result.outcome === 'SOLD' ? 'ring-animated bg-gradient-to-b from-gold-400/20 to-emerald-600/10 shadow-[0_0_80px_rgb(245_197_66/0.25)]' : '', celebrate && 'animate-pop')}
+      style={fit ? { padding: fit(0.03, 16, 32) } : undefined}
+    >
       {celebrate && result.outcome === 'SOLD' && <Confetti colors={[team?.primaryColor ?? '#10b981', team?.secondaryColor ?? '#f5c542', '#ffffff']} />}
-      <div className={clsx('display text-5xl font-black uppercase tracking-tight sm:text-6xl md:text-8xl', result.outcome === 'SOLD' ? 'text-gold-shine' : result.outcome === 'CANCELLED' ? 'text-amber-300' : 'text-slate-300')}>
+      <div
+        className={clsx('display font-black uppercase tracking-tight', fit ? 'leading-none' : 'text-5xl sm:text-6xl md:text-8xl', result.outcome === 'SOLD' ? 'text-gold-shine' : result.outcome === 'CANCELLED' ? 'text-amber-300' : 'text-slate-300')}
+        style={fit ? { fontSize: `min(${fit(0.095, 40, 112)}px, 13vw)` } : undefined}
+      >
         {result.outcome === 'SOLD' ? 'Sold!' : result.outcome === 'CANCELLED' ? 'Lot cancelled' : 'Unsold'}
       </div>
-      <div className="mt-6 flex flex-col items-center gap-4">
-        <Avatar name={result.playerName} photoUrl={result.photoUrl} role={result.role} size={120} />
-        <div className="display text-3xl font-black uppercase text-white md:text-4xl">{result.playerName}</div>
+      <div className={clsx('flex flex-col items-center', !fit && 'mt-6 gap-4')} style={fit ? { marginTop: fit(0.022, 8, 24), gap: fit(0.014, 6, 16) } : undefined}>
+        <Avatar name={result.playerName} photoUrl={result.photoUrl} role={result.role} size={fit ? fit(0.13, 64, 140) : 120} />
+        <div className={clsx('display font-black uppercase text-white', fit ? 'leading-tight' : 'text-3xl md:text-4xl')} style={fit ? { fontSize: fit(0.04, 20, 44) } : undefined}>
+          {result.playerName}
+        </div>
         {result.outcome === 'SOLD' && (
-          <div className="flex flex-col items-center gap-3">
-            <TeamChip team={team} size="lg" />
-            <div className="tabular display text-5xl font-black text-emerald-300 md:text-6xl">{money(result.amount)}</div>
+          <div className="flex flex-col items-center" style={{ gap: fit ? fit(0.01, 4, 12) : 12 }}>
+            <TeamChip team={team} size={fitHeight && fitHeight < 820 ? 'md' : 'lg'} />
+            <div className={clsx('tabular display font-black text-emerald-300', fit ? 'leading-none' : 'text-5xl md:text-6xl')} style={fit ? { fontSize: `min(${fit(0.065, 30, 72)}px, 12vw)` } : undefined}>
+              {money(result.amount)}
+            </div>
           </div>
         )}
       </div>

@@ -4,6 +4,7 @@
  */
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { processDueJobs } from '../../src/server/domain/jobs';
+import { buildSnapshot } from '../../src/server/domain/snapshot';
 import {
   bidNext,
   createTestCtx,
@@ -412,13 +413,32 @@ describe('settlement (criteria 7, 8)', () => {
     expect((await ctx.db.enrollment.findUniqueOrThrow({ where: { id: enrollment.id } })).status).toBe('PENDING');
   });
 
-  it('mark-unsold only works without valid bids; cancel keeps bids and makes no purchase', async () => {
+  it('mark-unsold overrides valid bids: no purchase, nobody charged, bids kept and the set-aside bid audited', async () => {
     const f = await seedAuction(ctx);
     const lotId = await startNext(ctx, f);
     await bidNext(ctx, f, f.captains[0]!, lotId);
     const lot = await lotState(ctx, lotId);
+    // A stale confirmation (the lot moved on) is still refused.
+    const stale = await run(ctx, f.admin, f.auctionId, { type: 'LOT_MARK_UNSOLD', appearanceId: lotId, expectedLotVersion: lot.version - 1 });
+    expect(stale.error?.reason).toBe('STALE_VERSION');
+    const ledgerBefore = await ctx.db.ledgerEntry.count({ where: { auctionId: f.auctionId } });
     const unsold = await run(ctx, f.admin, f.auctionId, { type: 'LOT_MARK_UNSOLD', appearanceId: lotId, expectedLotVersion: lot.version });
-    expect(unsold.ok).toBe(false);
+    expect(unsold.ok).toBe(true);
+    expect((await lotState(ctx, lotId)).status).toBe('UNSOLD');
+    expect(await ctx.db.bid.count({ where: { appearanceId: lotId } })).toBe(1);
+    expect(await ctx.db.sale.count({ where: { auctionId: f.auctionId } })).toBe(0);
+    expect(await ctx.db.ledgerEntry.count({ where: { auctionId: f.auctionId } })).toBe(ledgerBefore);
+    const audit = await ctx.db.auditLog.findFirstOrThrow({ where: { action: 'lot.markUnsold', entityId: lotId } });
+    expect(audit.after).toMatchObject({ outcome: 'UNSOLD', setAsideBid: { teamId: lot.leadingTeamId, amount: lot.highestAmount, bidCount: 1 } });
+    const snap = await buildSnapshot(ctx, f.auctionId, 'public');
+    expect(snap.lastResult).toMatchObject({ outcome: 'UNSOLD', teamId: null, amount: null });
+    expect((await ctx.db.team.findMany({ where: { auctionId: f.auctionId } })).every((t) => t.spent === 0)).toBe(true);
+  });
+
+  it('cancel keeps bids and makes no purchase', async () => {
+    const f = await seedAuction(ctx);
+    const lotId = await startNext(ctx, f);
+    await bidNext(ctx, f, f.captains[0]!, lotId);
     const cancel = await run(ctx, f.admin, f.auctionId, { type: 'LOT_CANCEL', appearanceId: lotId, reason: 'Wrong player called', requeue: true });
     expect(cancel.ok).toBe(true);
     expect((await lotState(ctx, lotId)).status).toBe('CANCELLED');

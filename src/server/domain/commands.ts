@@ -475,12 +475,14 @@ async function handleAdmin(h: HandlerCtx, cmd: AdminCommand): Promise<HandlerRes
         });
       }
       const outcome = await settleLot(tx, auction, lot.id, cmd.type === 'LOT_CLOSE' ? 'MANUAL' : 'MANUAL_UNSOLD', actor);
+      // Marking unsold over valid bids is an override: record the bid that was set aside.
+      const setAside = cmd.type === 'LOT_MARK_UNSOLD' && lot.bidCount > 0 ? { setAsideBid: { teamId: lot.leadingTeamId, amount: lot.highestAmount, bidCount: lot.bidCount } } : {};
       await writeAudit(tx, actor, {
         action: cmd.type === 'LOT_CLOSE' ? 'lot.close' : 'lot.markUnsold',
         auctionId: auction.id,
         entityType: 'Appearance',
         entityId: lot.id,
-        after: outcome,
+        after: { ...outcome, ...setAside },
       });
       return { version: outcome.version!, data: { ...outcome } };
     }

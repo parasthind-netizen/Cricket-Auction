@@ -131,11 +131,12 @@ Phones and laptops start **muted**, so the room does not echo. The projector is 
 1. In the **Queue**, click **On deck** for the next player (or **Put … on deck** on the stage). The projector shows "Up next" and plays the intro sting.
 2. Click **Start bidding**. The timer starts and captains can bid.
 3. Watch bids arrive in **Bids on this lot** and in the public preview.
+   - **Bids called out in the room**: in **Record a bid**, tap the team and press **Record**. By default it records the **next bid** (highest + the fixed increment, or the base price for the opening bid). If someone calls a higher amount, pick it or type it in **Other amount** before pressing Record. The projector and phones update immediately.
 4. While a player is live you can:
    - **+10s / +30s**: add time.
    - **Pause**: freezes the timer for everyone and blocks bids. **Resume** continues with exactly the time that was left.
    - **Close bidding & settle**: sells to the current leader now, or marks the player unsold if nobody bid. If a new bid arrives while you confirm, the server asks you to review again.
-   - **Mark unsold**: only possible when there are **no bids**.
+   - **Mark unsold**: always available. If there are bids, the highest bid is set aside: nobody buys the player and nobody is charged. The bids stay in the history and the audit log records your decision.
    - **Cancel lot**: requires a reason. No sale is made, bids are kept for the record, and you can put the player back in the queue.
 5. When the timer reaches zero, the system **settles automatically**. The projector shows **SOLD** (with team and amount) or **UNSOLD**. The result stays on screen until you continue.
 6. Click **Next player**. In automatic mode, the next player starts after the result display time.

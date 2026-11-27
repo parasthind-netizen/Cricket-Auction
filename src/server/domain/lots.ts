@@ -87,10 +87,9 @@ export async function settleLot(tx: Tx, auction: Auction, appearanceId: string, 
   const resultUntil = new Date(now.getTime() + auction.resultDisplaySec * 1000);
   let outcome: SettleOutcome;
 
-  if (reason === 'MANUAL_UNSOLD' && lot.bidCount > 0) {
-    throw invalidState('This player has valid bids and cannot be marked unsold. Close bidding to sell, or cancel the lot.');
-  }
-
+  // MANUAL_UNSOLD is the auctioneer's override and is allowed even with bids:
+  // the bids stay in history, no team is charged, and the command path audits
+  // which highest bid was set aside.
   if (lot.leadingBidId && lot.leadingTeamId && lot.highestAmount !== null && reason !== 'MANUAL_UNSOLD') {
     await lockTeamRows(tx, [lot.leadingTeamId]);
     const team = await tx.team.findUniqueOrThrow({ where: { id: lot.leadingTeamId } });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { Clock, Pause, Trophy } from 'lucide-react';
 import type { LiveSnapshot, RostersPayload } from '@shared/types';
@@ -17,10 +17,15 @@ export interface ProjectorProps {
   celebrate?: string | null;
   showSquads?: boolean;
   preview?: boolean;
+  /**
+   * Display controls (sound, squads, fullscreen). On large screens they sit in
+   * the bottom bar beside the sales ticker so they never cover team budgets.
+   */
+  controls?: ReactNode;
 }
 
 /** 16:9 broadcast layout (1920×1080 target) that also reflows for phones. */
-export function ProjectorView({ snapshot: s, remainingMs, conn, rosters, celebrate, showSquads, preview }: ProjectorProps) {
+export function ProjectorView({ snapshot: s, remainingMs, conn, rosters, celebrate, showSquads, preview, controls }: ProjectorProps) {
   const money = moneyOf(s);
   const lot = s.lot;
   const leader = s.teams.find((t) => t.id === lot?.leadingTeamId);
@@ -104,8 +109,8 @@ export function ProjectorView({ snapshot: s, remainingMs, conn, rosters, celebra
             </section>
           </div>
         ) : s.lastResult ? (
-          <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center">
-            <ResultBanner result={s.lastResult} snapshot={s} celebrate={celebrate === s.lastResult.appearanceId} />
+          <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col justify-center">
+            <ResultBanner result={s.lastResult} snapshot={s} celebrate={celebrate === s.lastResult.appearanceId} fitHeight={vh} />
           </div>
         ) : s.onDeck ? (
           <StatusScreen icon={<Clock className="size-14 text-emerald-300" />} title="Up next" subtitle="Bidding opens shortly">
@@ -119,12 +124,20 @@ export function ProjectorView({ snapshot: s, remainingMs, conn, rosters, celebra
           <StatusScreen icon={<StadiumArt className="w-72" />} title={status === 'LIVE' ? 'Next player coming up' : 'Welcome to the auction'} subtitle={status === 'LIVE' ? 'The auctioneer is selecting the next player.' : 'The auction will begin shortly. Grab a seat!'} />
         )}
 
-        {s.display.showBudgets && !(showSquads || completed) && <TeamBudgetGrid snapshot={s} variant="strip" />}
+        {/* Never shrinks: budgets stay fully visible however tall the stage content is. */}
+        {s.display.showBudgets && !(showSquads || completed) && (
+          <div className="shrink-0">
+            <TeamBudgetGrid snapshot={s} variant="strip" />
+          </div>
+        )}
       </main>
 
-      {s.display.showSalesTicker && (
-        <footer className="relative z-10 border-t border-white/[0.08] bg-navy-950/70 backdrop-blur-xl">
-          <SalesTicker snapshot={s} />
+      {(s.display.showSalesTicker || controls) && (
+        <footer className="relative z-10 shrink-0 border-t border-white/[0.08] bg-navy-950/70 backdrop-blur-xl">
+          <div className="flex items-center">
+            <div className="min-w-0 flex-1">{s.display.showSalesTicker && <SalesTicker snapshot={s} />}</div>
+            {controls && <div className="hidden shrink-0 py-1 pr-3 pl-2 lg:block">{controls}</div>}
+          </div>
           {s.auction.sponsorText && <div className="border-t border-white/5 px-6 py-1 text-center text-xs text-slate-400">{s.auction.sponsorText}</div>}
         </footer>
       )}

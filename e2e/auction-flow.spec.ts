@@ -7,7 +7,7 @@
  * never triggers a success sound.
  */
 import fs from 'node:fs';
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 const ADMIN = { username: 'admin@techsarasolutions.com', password: 'DemoAdmin2026' };
 const CAPTAIN_PASSWORD = 'DemoCaptain2026';
@@ -33,10 +33,16 @@ async function apiCall<T = any>(page: Page, method: 'POST' | 'PUT' | 'PATCH', ur
   return body;
 }
 
+const openContexts: BrowserContext[] = [];
 async function newContextPage(browser: Browser, opts: Parameters<Browser['newContext']>[0] = {}) {
   const ctx = await browser.newContext(opts);
+  openContexts.push(ctx);
   return ctx.newPage();
 }
+// Close every window a test opened so live screens from one test don't slow the next.
+test.afterEach(async () => {
+  await Promise.all(openContexts.splice(0).map((c) => c.close()));
+});
 
 const audioLog = (page: Page) => page.evaluate(() => ((window as unknown as { __tsaAudioLog?: Array<{ slot: string }> }).__tsaAudioLog ?? []).map((e) => e.slot));
 
@@ -108,8 +114,10 @@ test('full live auction flow across admin, captains and projector', async ({ bro
   await expect(projector.getByText('Bravo Bolts').first()).toBeVisible();
   await expect.poll(async () => (await audioLog(projector)).filter((s) => s === 'BID').length).toBe(2);
 
-  // A stale/forged bid is rejected by the server and produces no sound.
-  const beforeReject = await audioLog(projector);
+  // A stale/forged bid is rejected by the server and produces no sound. The
+  // countdown's own last-seconds TICK may legitimately play meanwhile, so it is ignored.
+  const eventSounds = async () => (await audioLog(projector)).filter((s) => s !== 'TICK');
+  const beforeReject = await eventSounds();
   const lotId = (await (await admin.request.get(`/api/admin/auctions/${auction.id}/snapshot`)).json()).lot.appearanceId;
   const token = await csrf(c1);
   const rejected = await c1.request.post(`/api/captain/auctions/${auction.id}/bids`, {
@@ -118,7 +126,7 @@ test('full live auction flow across admin, captains and projector', async ({ bro
   });
   expect(rejected.status()).toBe(409);
   await projector.waitForTimeout(800);
-  expect(await audioLog(projector)).toEqual(beforeReject);
+  expect(await eventSounds()).toEqual(beforeReject);
 
   // ---------- Pause / resume ----------
   await admin.getByRole('button', { name: 'Pause' }).click();

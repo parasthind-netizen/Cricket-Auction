@@ -271,9 +271,14 @@ function CurrentLot({ s, remaining, run, canControl }: { s: AdminSnapshot; remai
         </ConfirmButton>
         <ConfirmButton
           icon={<Ban className="size-4" />}
-          disabled={!canControl || lot.bidCount > 0}
+          variant={lot.bidCount > 0 ? 'danger' : undefined}
+          disabled={!canControl}
           title={`Mark ${lot.playerName} unsold?`}
-          description="Only allowed when there are no valid bids."
+          description={
+            lot.bidCount > 0
+              ? `The highest bid (${leader?.name ?? 'a team'} — ${money(lot.highestAmount)}) is set aside: no team buys ${lot.playerName} and nothing is charged. The bids stay in the history and the audit log records your decision.`
+              : 'No team bought this player. They can be offered again in a later round.'
+          }
           confirmLabel="Mark unsold"
           onConfirm={() => run({ type: 'LOT_MARK_UNSOLD', appearanceId: lot.appearanceId, expectedLotVersion: lot.lotVersion }, 'Marked unsold')}
         >
