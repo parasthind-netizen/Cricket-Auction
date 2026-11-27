@@ -36,6 +36,8 @@ export interface AuctionDetail {
   defaultTeamBudget: number;
   incrementMode: 'FIXED' | 'BANDS';
   fixedIncrement: number;
+  allowJumpBids: boolean;
+  musicPlaying: boolean;
   incrementBands: IncrementBandLike[];
   playerTimerSec: number;
   antiSnipeEnabled: boolean;

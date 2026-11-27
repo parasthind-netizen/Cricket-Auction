@@ -26,7 +26,7 @@ const WORKER = { requireApiHeartbeat: false };
 
 describe('bid amounts (criterion 1)', () => {
   it('first bid equals base price and later bids add the fixed increment', async () => {
-    const f = await seedAuction(ctx);
+    const f = await seedAuction(ctx, { rules: { allowJumpBids: false } });
     const lotId = await startNext(ctx, f);
     const lot = await lotState(ctx, lotId);
     expect(lot.basePrice).toBe(100);
@@ -56,6 +56,41 @@ describe('bid amounts (criterion 1)', () => {
       const r = await bidNext(ctx, f, f.captains[i % 2]!, lotId, { amount: expected[i] });
       expect(r.ok, `bid ${expected[i]}: ${JSON.stringify(r.error)}`).toBe(true);
     }
+  });
+});
+
+describe('jump bids (captains choose a higher amount)', () => {
+  it('accepts higher amounts on the increment grid within budget and rejects the rest', async () => {
+    const f = await seedAuction(ctx, { budget: 2000 });
+    const lotId = await startNext(ctx, f);
+    // Opening jump straight to 300 (base 100, step 50).
+    expect((await bidNext(ctx, f, f.captains[0]!, lotId, { amount: 300 })).ok).toBe(true);
+    // Below the next legal amount (350).
+    expect((await bidNext(ctx, f, f.captains[1]!, lotId, { amount: 300 })).error?.reason).toBe('STALE_AMOUNT');
+    // Not a multiple of the 50-point step.
+    expect((await bidNext(ctx, f, f.captains[1]!, lotId, { amount: 375 })).error?.reason).toBe('INVALID_AMOUNT');
+    // More than the team can afford (purse 2000).
+    expect((await bidNext(ctx, f, f.captains[1]!, lotId, { amount: 2050 })).error?.reason).toBe('INSUFFICIENT_FUNDS');
+    // A valid jump to 1000.
+    const ok = await bidNext(ctx, f, f.captains[1]!, lotId, { amount: 1000 });
+    expect(ok.ok).toBe(true);
+    const lot = await lotState(ctx, lotId);
+    expect(lot.highestAmount).toBe(1000);
+    expect(lot.leadingTeamId).toBe(f.teamIds[1]);
+    const close = await run(ctx, f.admin, f.auctionId, { type: 'LOT_CLOSE', appearanceId: lotId, expectedLotVersion: lot.version });
+    expect(close.result?.amount).toBe(1000);
+    expect((await ctx.db.team.findUniqueOrThrow({ where: { id: f.teamIds[1] } })).spent).toBe(1000);
+  });
+
+  it('concurrent jump bids at the same price state still produce one leader', async () => {
+    const f = await seedAuction(ctx, { teams: 4 });
+    const lotId = await startNext(ctx, f);
+    const lot = await lotState(ctx, lotId);
+    const results = await Promise.all(
+      [300, 400, 500, 600].map((amount, i) => run(ctx, f.captains[i]!, f.auctionId, { type: 'BID', appearanceId: lotId, amount, expectedLotVersion: lot.version })),
+    );
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(await ctx.db.bid.count({ where: { appearanceId: lotId } })).toBe(1);
   });
 });
 

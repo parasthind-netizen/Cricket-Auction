@@ -161,6 +161,7 @@ export interface LiveSnapshot {
     incrementMode: IncrementMode;
     fixedIncrement: number;
     incrementBands: IncrementBand[];
+    allowJumpBids: boolean;
     antiSnipeEnabled: boolean;
     antiSnipeWindowSec: number;
     antiSnipeResetSec: number;
@@ -290,6 +291,7 @@ export type BidRejectReason =
   | 'RECOVERY'
   | 'EXPIRED'
   | 'STALE_AMOUNT'
+  | 'INVALID_AMOUNT'
   | 'STALE_VERSION'
   | 'ALREADY_LEADING'
   | 'SQUAD_FULL'

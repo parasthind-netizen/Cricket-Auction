@@ -7,7 +7,7 @@ There are three connected experiences:
 | Who | What they get |
 |---|---|
 | **HR / Admin** | One dashboard to configure and run everything: events, players, teams, captains, live control, audience display, sound, reports and audit. |
-| **Captains** | Authenticated, mobile-first bidding for their assigned team, with a button that always shows the exact next legal amount. |
+| **Captains** | Authenticated, mobile-first bidding for their assigned team, with a big bid button for the next amount, plus quick jump amounts (e.g. 300 / 400 / 500) and a custom amount when the event allows jump bids. |
 | **Audience** | A generated, read-only live link for employees and the projector. No login is needed in link mode. |
 
 The admin opens the projector link and runs the auction from Live Control. Captains bid from their phones. Every screen updates in real time and survives a refresh or reconnect.
@@ -17,7 +17,7 @@ The admin opens the projector link and runs the auction from Live Control. Capta
 - **Authoritative bidding engine.** One server-side command path serves both HTTP and Socket.IO.
   - PostgreSQL row locking and database-clock deadlines.
   - Idempotency keys bound to the user, action and payload.
-  - Exact next-bid amounts, from a fixed increment or increment bands.
+  - Next-bid amounts from a fixed increment or increment bands; optional jump bids (any higher amount in steps of the increment, within budget), on by default per event.
   - Anti-sniping: a bid with 5 s or less left resets the timer to 10 s.
   - Database constraints rule out double sales, double ownership and negative balances.
 - **Lot lifecycle.**

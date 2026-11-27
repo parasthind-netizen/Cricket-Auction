@@ -74,7 +74,7 @@ export function ProjectorView({ snapshot: s, remainingMs, conn, rosters, celebra
                 <div className="text-sm font-bold uppercase tracking-[0.3em] text-slate-300">{lot.highestAmount !== null ? 'Highest bid' : 'Opening at base price'}</div>
                 <div className="tabular display mt-2 text-6xl font-black text-gold-300 md:text-8xl xl:text-9xl" aria-live="polite">{money(lot.highestAmount ?? lot.basePrice)}</div>
                 <div className="mt-4 min-h-14">{leader ? <TeamChip team={leader} size="lg" /> : <span className="text-xl text-slate-400">Waiting for the first bid</span>}</div>
-                <div className="mt-2 text-sm text-slate-400">Next bid {money(lot.nextBidAmount)} · {lot.bidCount} bids</div>
+                <div className="mt-2 text-sm text-slate-400">{s.rules.allowJumpBids ? 'Next bid from' : 'Next bid'} {money(lot.nextBidAmount)} · {lot.bidCount} bids</div>
               </div>
               <div className="flex items-center justify-center gap-6 rounded-3xl border border-white/10 bg-navy-900/70 p-4">
                 <Countdown remainingMs={remainingMs} total={Math.max(s.rules.playerTimerSec, Math.ceil((lot.remainingMs ?? 0) / 1000))} status={lot.status} size={preview ? 110 : 180} />

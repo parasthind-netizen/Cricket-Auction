@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { antiSnipeDeadline, bidEligibility, feasibilityWarnings, incrementFor, maxLegalBid, nextBidAmount, reservedFunds } from '../../src/shared/rules';
+import { antiSnipeDeadline, bidEligibility, checkBidAmount, feasibilityWarnings, incrementFor, maxLegalBid, nextBidAmount, quickBidAmounts, reservedFunds } from '../../src/shared/rules';
 
 const fixed = { incrementMode: 'FIXED' as const, fixedIncrement: 50, incrementBands: [] };
 const bands = { incrementMode: 'BANDS' as const, fixedIncrement: 50, incrementBands: [{ fromAmount: 500, increment: 250 }, { fromAmount: 200, increment: 100 }] };
@@ -92,5 +92,24 @@ describe('setup feasibility', () => {
     expect(codes).toContain('BUDGET_BELOW_MINIMUM');
     expect(codes).toContain('NO_CAPTAIN');
     expect(feasibilityWarnings({ teams: [], availablePlayers: 0, minBasePrice: 100, squadRules: squad }).filter((x) => x.level === 'error')).toHaveLength(2);
+  });
+});
+
+describe('jump bid amounts', () => {
+  const jump = { ...fixed, allowJumpBids: true };
+  it('validates amounts against next, step and budget', () => {
+    expect(checkBidAmount(250, 250, 1000, fixed)).toEqual({ ok: true });
+    expect(checkBidAmount(300, 250, 1000, fixed)).toEqual({ ok: false, reason: 'STALE_AMOUNT' });
+    expect(checkBidAmount(300, 250, 1000, jump)).toEqual({ ok: true });
+    expect(checkBidAmount(200, 250, 1000, jump)).toEqual({ ok: false, reason: 'STALE_AMOUNT' });
+    expect(checkBidAmount(325, 250, 1000, jump)).toEqual({ ok: false, reason: 'INVALID_AMOUNT' });
+    expect(checkBidAmount(1050, 250, 1000, jump)).toEqual({ ok: false, reason: 'INSUFFICIENT_FUNDS' });
+    expect(checkBidAmount(175, 175, 1000, jump)).toEqual({ ok: true });
+  });
+  it('suggests the next amount plus a few jumps within budget', () => {
+    expect(quickBidAmounts(250, 10000, jump)).toEqual([250, 300, 400, 500]);
+    expect(quickBidAmounts(175, 10000, jump)).toEqual([175, 250, 350, 450]);
+    expect(quickBidAmounts(250, 320, jump)).toEqual([250, 300]);
+    expect(quickBidAmounts(250, 10000, fixed)).toEqual([250]);
   });
 });

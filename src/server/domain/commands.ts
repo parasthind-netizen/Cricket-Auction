@@ -7,7 +7,7 @@
  * returns the original outcome; reuse with a different payload is rejected.
  */
 import crypto from 'node:crypto';
-import { antiSnipeDeadline, bidEligibility, maxLegalBid } from '@shared/rules';
+import { antiSnipeDeadline, bidEligibility, checkBidAmount, maxLegalBid } from '@shared/rules';
 import { commandEnvelopeSchema, type AdminCommand, type BidCommand, type CommandEnvelope } from '@shared/schemas';
 import type { BidRejectReason, CommandResult } from '@shared/types';
 import { isUniqueViolation, Prisma, type Tx } from '../db';
@@ -26,6 +26,7 @@ export const BID_REJECT_MESSAGES: Record<BidRejectReason, string> = {
   RECOVERY: 'The auction is paused for recovery review',
   EXPIRED: 'Bidding time has expired',
   STALE_AMOUNT: 'The price has changed — review the new amount',
+  INVALID_AMOUNT: 'Bid amounts must be in steps of the bid increment',
   STALE_VERSION: 'The lot changed before your bid arrived — review and bid again',
   ALREADY_LEADING: 'Your team already holds the highest bid',
   SQUAD_FULL: 'Your squad is full',
@@ -134,7 +135,9 @@ async function handleBid(h: HandlerCtx, cmd: BidCommand): Promise<HandlerResult>
     };
     rejectBid(map[elig.reason] ?? 'LOT_NOT_LIVE', { nextAmount: elig.amount, maxBid: elig.maxBid });
   }
-  if (cmd.amount !== elig.amount) rejectBid('STALE_AMOUNT', { nextAmount: elig.amount });
+  // Exact next amount, or (if the event allows jump bids) a higher amount on the increment grid within the team's max bid.
+  const amountCheck = checkBidAmount(cmd.amount, elig.amount, elig.maxBid, bidRules);
+  if (!amountCheck.ok) rejectBid(amountCheck.reason, { nextAmount: elig.amount, maxBid: elig.maxBid });
 
   const sequence = lot.bidCount + 1;
   const bid = await tx.bid.create({

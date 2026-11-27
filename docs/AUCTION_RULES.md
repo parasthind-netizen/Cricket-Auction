@@ -15,7 +15,8 @@ These rules are enforced by the server. The captain app and projector show the s
 | Next bids | Current highest bid **+ increment** |
 | Fixed increment | Default **+50** points |
 | Increment bands (optional) | The band with the largest "from amount" that is ≤ the current highest bid sets the increment. Below the first band the fixed increment applies. Example: bands 200→+100, 500→+250: 100 → 150 → 200 → 300 → 400 → 500 → 750 |
-| One legal amount | The bid button always shows the exact next amount (e.g. **Bid 250 pts**). Jump bids are not supported; a bid for any other amount is rejected as stale |
+| Jump bids (on by default) | Captains may bid the next amount **or any higher amount in steps of the fixed increment** (e.g. next 250 → 300, 400, 1,000), up to their maximum legal bid. Off-step amounts (e.g. 375 with a 50 step) and amounts above the team's budget are rejected. Admins can switch this off per event (Auctions → Bidding & budget rules → *Allow jump bids*); then only the exact next amount is accepted |
+| Price changes while choosing | If another team bids first, the captain's choice resets to the new minimum and a bid based on the old price is rejected as stale, so nobody pays more than they saw |
 | First valid bid wins ties | If two captains press at the same moment, the first bid the database commits leads; the other is rejected and sees the new price |
 
 A captain **cannot bid** when:

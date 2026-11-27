@@ -27,6 +27,8 @@ export interface BidRules {
   incrementMode: IncrementMode;
   fixedIncrement: number;
   incrementBands: IncrementBand[];
+  /** When true, captains may bid any amount above the next legal bid, in steps of fixedIncrement. */
+  allowJumpBids?: boolean;
 }
 
 export interface SquadRules {
@@ -71,6 +73,32 @@ export function incrementFor(currentAmount: number, rules: BidRules): number {
 export function nextBidAmount(lot: LotPriceState, rules: BidRules): number {
   if (lot.highestAmount === null || lot.highestAmount === undefined) return lot.basePrice;
   return lot.highestAmount + incrementFor(lot.highestAmount, rules);
+}
+
+/**
+ * Validate a submitted bid amount against the next legal amount.
+ *  - Jump bids OFF: only the exact next amount is accepted.
+ *  - Jump bids ON:  the next amount, or any higher multiple of the fixed
+ *    increment (e.g. next 250 → 300, 400, 1000…), up to the team's max bid.
+ */
+export type AmountCheck = { ok: true } | { ok: false; reason: 'STALE_AMOUNT' | 'INVALID_AMOUNT' | 'INSUFFICIENT_FUNDS' };
+
+export function checkBidAmount(amount: number, next: number, maxBid: number, rules: BidRules): AmountCheck {
+  if (!Number.isSafeInteger(amount)) return { ok: false, reason: 'INVALID_AMOUNT' };
+  if (!rules.allowJumpBids) return amount === next ? { ok: true } : { ok: false, reason: 'STALE_AMOUNT' };
+  if (amount < next) return { ok: false, reason: 'STALE_AMOUNT' };
+  if (amount !== next && amount % rules.fixedIncrement !== 0) return { ok: false, reason: 'INVALID_AMOUNT' };
+  if (amount > maxBid) return { ok: false, reason: 'INSUFFICIENT_FUNDS' };
+  return { ok: true };
+}
+
+/** Quick-bid suggestions for captains: the next amount plus a few jumps (e.g. 250, 300, 400, 500). */
+export function quickBidAmounts(next: number, maxBid: number, rules: BidRules): number[] {
+  if (!rules.allowJumpBids) return next <= maxBid ? [next] : [];
+  const step = rules.fixedIncrement;
+  const base = Math.ceil(next / step) * step;
+  const out = new Set<number>([next, base + step, base + 3 * step, base + 5 * step]);
+  return [...out].filter((v) => v >= next && v <= maxBid).sort((a, b) => a - b);
 }
 
 export function teamRemaining(team: TeamFunds): number {

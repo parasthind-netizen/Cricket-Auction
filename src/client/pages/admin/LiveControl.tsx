@@ -237,7 +237,7 @@ function CurrentLot({ s, remaining, run, canControl }: { s: AdminSnapshot; remai
           <div className="mt-1">{leader ? <TeamChip team={leader} /> : <span className="text-slate-400">No bids yet</span>}</div>
         </div>
         <div>
-          <div className="text-xs uppercase tracking-wide text-slate-400">Next legal bid</div>
+          <div className="text-xs uppercase tracking-wide text-slate-400">{s.rules.allowJumpBids ? 'Minimum next bid' : 'Next legal bid'}</div>
           <div className="tabular text-2xl font-extrabold text-white">{money(lot.nextBidAmount)}</div>
         </div>
       </div>

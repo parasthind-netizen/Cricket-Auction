@@ -256,6 +256,7 @@ model Auction {
   defaultTeamBudget  Int           @default(10000)
   incrementMode      IncrementMode @default(FIXED)
   fixedIncrement     Int           @default(50)
+  allowJumpBids      Boolean       @default(true)
   incrementBands     Json          @default("[]")
   playerTimerSec     Int           @default(30)
   antiSnipeEnabled   Boolean       @default(true)
