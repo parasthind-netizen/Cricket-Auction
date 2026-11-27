@@ -1,0 +1,127 @@
+# Production stack used by the CI/CD pipeline (.github/workflows/ci-cd.yml).
+# Lives on the server at /opt/cricket/docker-compose.yml next to /opt/cricket/.env.
+# The image is built by GitHub Actions and pulled from GHCR; nothing is built on the host.
+# HTTPS is terminated by Cloudflare: the cloudflared tunnel connects out to Cloudflare
+# and forwards cricket.techsarasolutions.com -> http://api:3000. No inbound ports are published.
+# Sized for a 1 GB t4g.micro (with swap). Raise limits if you move to a bigger instance.
+name: cricket
+
+x-app-env: &app-env
+  NODE_ENV: production
+  DATABASE_URL: postgresql://${POSTGRES_USER:-auction}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-auction}
+  DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-8}
+  APP_BASE_URL: https://${DOMAIN:?set DOMAIN in .env}
+  APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?set APP_ENCRYPTION_KEY in .env}
+  APP_VERSION: ${APP_VERSION:-dev}
+  TRUST_PROXY: "1"
+  COOKIE_SECURE: "true"
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  UPLOAD_DIR: /data/uploads
+  SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
+  SESSION_IDLE_MINUTES: ${SESSION_IDLE_MINUTES:-240}
+  MAX_PHOTO_MB: ${MAX_PHOTO_MB:-8}
+  MAX_MUSIC_MB: ${MAX_MUSIC_MB:-15}
+  MAX_EFFECT_MB: ${MAX_EFFECT_MB:-3}
+  RECOVERY_MIN_RESUME_SEC: ${RECOVERY_MIN_RESUME_SEC:-10}
+  NODE_OPTIONS: --max-old-space-size=256
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: postgres:18.7-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-auction}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-auction}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    command: ["postgres", "-c", "max_connections=40", "-c", "shared_buffers=64MB", "-c", "work_mem=4MB", "-c", "timezone=UTC", "-c", "log_min_duration_statement=1000"]
+    shm_size: 128mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    deploy:
+      resources:
+        limits:
+          memory: 320m
+    logging: *logging
+
+  migrate:
+    image: ${IMAGE:?set IMAGE}
+    restart: "no"
+    command: ["sh", "-c", "npx prisma migrate deploy && node dist/server/seed-production.js"]
+    environment:
+      <<: *app-env
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+
+  api:
+    image: ${IMAGE:?set IMAGE}
+    restart: unless-stopped
+    command: ["node", "dist/server/main.js"]
+    environment: *app-env
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    stop_grace_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 400m
+    logging: *logging
+
+  worker:
+    image: ${IMAGE:?set IMAGE}
+    restart: unless-stopped
+    command: ["node", "dist/server/worker-main.js"]
+    environment: *app-env
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "dist/server/worker-healthcheck.js"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    stop_grace_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+    logging: *logging
+
+  cloudflared:
+    image: cloudflare/cloudflared:2025.11.1
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env}
+    depends_on:
+      - api
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+    logging: *logging
+
+volumes:
+  pgdata:
+  uploads:

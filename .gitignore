@@ -19,3 +19,6 @@ Thumbs.db
 !.vscode/extensions.json
 .claude/settings.local.json
 load-test-results/*.tmp.json
+
+# SSH keys
+*.pem
