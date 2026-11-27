@@ -27,7 +27,6 @@ type SocketData =
   | { kind: 'admin' | 'captain'; userId: string; sessionId: string; displayName: string; username: string; auctionId?: string; teamId?: string }
   | { kind: 'audience'; auctionId: string; audienceSessionId: string; linkId: string };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AppSocket = Socket<any, any, any, SocketData>;
 
 export const roomFor = (auctionId: string, audience: Audience) => `a:${auctionId}:${audience}`;

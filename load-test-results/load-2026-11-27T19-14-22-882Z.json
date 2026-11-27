@@ -1,0 +1,51 @@
+{
+  "when": "2026-11-27T19:14:22.882Z",
+  "target": "http://localhost:4173",
+  "settings": {
+    "spectators": 300,
+    "captains": 12,
+    "durationSec": 60,
+    "reconnectEverySec": 5,
+    "reconnectCount": 9
+  },
+  "hardware": {
+    "platform": "win32 10.0.26300",
+    "cpu": "13th Gen Intel(R) Core(TM) i5-13420H",
+    "cores": 12,
+    "memoryGb": 16,
+    "node": "v24.15.0",
+    "note": "Load generator, API, worker and PostgreSQL all ran on this same machine."
+  },
+  "counts": {
+    "connectFailures": 0,
+    "spectatorEvents": 126894,
+    "snapshotRequests": 354,
+    "snapshotErrors": 0,
+    "reconnects": 108,
+    "bidsSent": 1552,
+    "bidsAccepted": 378,
+    "bidRejections": {
+      "STALE_VERSION": 1101,
+      "WRONG_LOT": 73
+    },
+    "bidErrors": 0,
+    "lotsSold": 21,
+    "lotsUnsold": 0,
+    "versionRegressions": 0
+  },
+  "bidAckLatencyMs": {
+    "n": 1552,
+    "p50": 51.7,
+    "p95": 132.7,
+    "p99": 174.8,
+    "max": 243.3
+  },
+  "broadcastFanoutLatencyMs": {
+    "n": 113394,
+    "p50": 58.3,
+    "p95": 105.4,
+    "p99": 148.5,
+    "max": 199.5
+  },
+  "ledgerReconciles": true
+}

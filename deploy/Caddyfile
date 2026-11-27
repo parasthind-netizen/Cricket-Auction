@@ -1,0 +1,48 @@
+# Caddy: automatic HTTPS (Let's Encrypt), HTTP->HTTPS redirect, reverse proxy
+# for the API, the built frontend and Socket.IO (WebSocket upgrades and the
+# HTTP long-polling fallback) under one origin.
+{
+	email {$ACME_EMAIL}
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 60s
+			idle 5m
+		}
+	}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+	header -Server
+
+	# --- Optional: office / VPN-only access -------------------------------
+	# Uncomment and list your office/VPN egress ranges. Note: the HTTP-01 ACME
+	# challenge still needs port 80 reachable from the internet (or switch to a
+	# DNS-01 challenge). A tokenized audience link is NOT network-restricted
+	# unless you restrict the whole site like this.
+	# @outside not remote_ip 203.0.113.0/24 10.8.0.0/16
+	# respond @outside "Available on the office network only" 403
+
+	reverse_proxy api:3000 {
+		# Stream responses immediately (Socket.IO polling, downloads).
+		flush_interval -1
+		transport http {
+			dial_timeout 5s
+			keepalive 2m
+		}
+	}
+
+	# Access log without secrets: audience/reset tokens in the path are
+	# redacted and credential headers are dropped.
+	log {
+		output stdout
+		format filter {
+			request>uri regexp "/(live|reset)/[A-Za-z0-9_-]+" "/${1}/[REDACTED]"
+			request>headers>Cookie delete
+			request>headers>Authorization delete
+			request>headers>X-Csrf-Token delete
+			resp_headers>Set-Cookie delete
+		}
+	}
+}

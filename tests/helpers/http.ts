@@ -34,7 +34,7 @@ export class TestClient {
     }
     if (opts.raw) return { status: res.status, headers: res.headers, buffer: Buffer.from(await res.arrayBuffer()) };
     const text = await res.text();
-    let json: any = null;
+    let json: any;
     try {
       json = text ? JSON.parse(text) : null;
     } catch {

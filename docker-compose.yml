@@ -1,0 +1,145 @@
+# Production stack for a single Ubuntu EC2 host. See docs/DEPLOYMENT.md.
+#   docker compose build && docker compose run --rm migrate && docker compose up -d
+# Only Caddy publishes ports. PostgreSQL and the API are reachable only on the
+# internal Docker network.
+name: techsara-auction
+
+x-app-env: &app-env
+  NODE_ENV: production
+  DATABASE_URL: postgresql://${POSTGRES_USER:-auction}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-auction}
+  DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-20}
+  APP_BASE_URL: https://${DOMAIN:?set DOMAIN in .env}
+  APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?set APP_ENCRYPTION_KEY in .env}
+  APP_VERSION: ${APP_VERSION:-dev}
+  TRUST_PROXY: "1"
+  COOKIE_SECURE: "true"
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  UPLOAD_DIR: /data/uploads
+  SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
+  SESSION_IDLE_MINUTES: ${SESSION_IDLE_MINUTES:-240}
+  MAX_PHOTO_MB: ${MAX_PHOTO_MB:-8}
+  MAX_MUSIC_MB: ${MAX_MUSIC_MB:-15}
+  MAX_EFFECT_MB: ${MAX_EFFECT_MB:-3}
+  RECOVERY_MIN_RESUME_SEC: ${RECOVERY_MIN_RESUME_SEC:-10}
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  db:
+    image: postgres:18.7-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-auction}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-auction}
+    # PostgreSQL 18 images keep PGDATA under /var/lib/postgresql/18/docker; mount the parent.
+    volumes:
+      - pgdata:/var/lib/postgresql
+    command: ["postgres", "-c", "max_connections=100", "-c", "shared_buffers=256MB", "-c", "timezone=UTC", "-c", "log_min_duration_statement=1000"]
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+    logging: *logging
+
+  # One-shot: apply migrations (never resets) and ensure base settings exist.
+  migrate:
+    image: techsara-auction:${APP_VERSION:-latest}
+    pull_policy: never
+    restart: "no"
+    command: ["sh", "-c", "npx prisma migrate deploy && node dist/server/seed-production.js"]
+    environment:
+      <<: *app-env
+      INITIAL_ADMIN_USERNAME: ${INITIAL_ADMIN_USERNAME:-}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+
+  api:
+    image: techsara-auction:${APP_VERSION:-latest}
+    build:
+      context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+    restart: unless-stopped
+    command: ["node", "dist/server/main.js"]
+    environment: *app-env
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    stop_grace_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.5"
+          memory: 1g
+    logging: *logging
+
+  worker:
+    image: techsara-auction:${APP_VERSION:-latest}
+    pull_policy: never
+    restart: unless-stopped
+    command: ["node", "dist/server/worker-main.js"]
+    environment: *app-env
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "dist/server/worker-healthcheck.js"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    stop_grace_period: 20s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 384m
+    logging: *logging
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+    logging: *logging
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:

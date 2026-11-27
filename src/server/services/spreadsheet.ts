@@ -27,7 +27,7 @@ export function toCsv(sheet: Sheet): Buffer {
   const header = sheet.columns.map((c) => c.header);
   const body = sheet.rows.map((r) => sheet.columns.map((c) => neutralizeCell(r[c.key]) ?? ''));
   // BOM so Excel opens UTF-8 correctly.
-  return Buffer.from('﻿' + stringify([header, ...body]), 'utf8');
+  return Buffer.from('\uFEFF' + stringify([header, ...body]), 'utf8');
 }
 
 export async function toXlsx(sheets: Sheet[]): Promise<Buffer> {
@@ -72,7 +72,7 @@ export async function parseTable(buffer: Buffer, fileName: string): Promise<Arra
     });
     return rows;
   }
-  const text = buffer.toString('utf8').replace(/^﻿/, '');
+  const text = buffer.toString('utf8').replace(/^\uFEFF/, '');
   const records = parse(text, { columns: (h: string[]) => h.map(norm), skip_empty_lines: true, trim: true, relax_column_count: true }) as Array<Record<string, string>>;
   return records;
 }
