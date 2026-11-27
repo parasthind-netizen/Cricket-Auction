@@ -1,0 +1,252 @@
+# Admin guide — running the auction
+
+This guide is for **HR administrators** who set up and run the Techsara Premier League auction. Everything here happens in the web dashboard; no technical knowledge is needed.
+
+All money is **virtual auction points**. Every action you take is recorded in the **Audit Log**.
+
+---
+
+## 1. Sign in
+
+1. Open the auction website and sign in with your admin username and password.
+2. If your account uses a temporary password, you are asked to choose your own before continuing.
+3. If you forget your password, another administrator can create a **reset link** for you (Settings → Administrators → Reset link).
+
+The **Event** selector at the top of every page picks which auction you are working on.
+
+## 2. Create an event
+
+1. Go to **Auctions → New auction**.
+2. Enter the name, season and date.
+3. Optionally choose **Copy configuration from** an earlier event. This copies rules, display, sounds and team setup: names, colours, logos and purses. It never copies players, bids or money.
+4. Click **Create**. The new event opens in **Draft**.
+
+Defaults:
+
+| Setting | Default |
+|---|---|
+| Purse per team | 10,000 points |
+| Base price | 100 points |
+| Bid increment | +50 points |
+| Player timer | 30 seconds |
+| Squad size | minimum 6, maximum 10 |
+| Anti-sniping | on: a bid with 5 s or less left resets the timer to 10 s |
+| Next-player advance | manual |
+
+## 3. Import players and photos
+
+1. Go to **Players** and download the **XLSX template** or **CSV template**.
+2. Fill in one row per employee. Required columns are `employee_id`, `full_name`, `role` and `availability`.
+   - Roles: Batsman, Bowler, All-rounder, Wicketkeeper.
+   - Optional columns: department, email, batting and bowling style, short profile, default base price, category.
+3. Click **Import** and choose the file. A **preview** shows:
+   - new, changed and unchanged rows;
+   - **row-level errors**, such as an unknown role or a duplicate employee ID.
+4. If there are errors, fix the file and upload it again. Nothing is saved until you confirm.
+5. Choose whether to **update existing players** (matched by employee ID), and optionally **enroll** everyone into an event.
+6. Click **Confirm import**. The whole file is saved in one step.
+7. To add a photo, click **Photo** on a player row, choose an image, crop it to the circle and click **Save photo**. Players without photos show initials.
+
+You can also **Add player**, **Edit**, **Archive** and **Export** from this page. Employee IDs, emails and private notes are admin-only and are never shown to captains or the audience.
+
+## 4. Enroll players into the event
+
+1. Go to **Auctions → (your event) → Enrolled players**.
+2. Click **Add players** to pick from the master list, or **Enroll all available**.
+3. Optionally set an **event base price** per player. It overrides the player's default for this event only.
+4. Use **Withdraw** or **Restore** if someone drops out. History is kept.
+
+## 5. Create teams
+
+1. Go to **Teams → Add team**.
+2. Set the name, short name (up to 6 letters), colours, **initial purse**, captain, and optionally the minimum/maximum squad size for this team.
+3. Upload a **logo** if you have one.
+4. **Save this event's teams as templates** to reuse them next season (Teams → Team templates).
+5. After the event starts, change budgets only with **Adjust**. Every adjustment needs a reason and is written to the team **ledger**.
+
+## 6. Create captains
+
+1. Go to **Captains → Add captain**, then enter the display name and a username.
+2. A **temporary password is shown once**. Copy it and hand it over privately. The captain must choose a new password at first sign-in.
+3. Assign the captain to a team, either with the **Team in selected event** dropdown or on the Teams page.
+4. **Reset link** creates a one-time link, valid for 24 hours, if a captain forgets their password.
+5. **Sign out** ends all of a captain's sessions. **Deactivate** blocks the account. Both take effect on live screens immediately.
+
+## 7. Set the bidding rules
+
+1. Go to **Auctions → (event) → Bidding & budget rules**.
+2. Set:
+   - the base price, increment, or **increment bands** (the next bid adds a bigger increment once the price passes a level);
+   - the player timer and anti-sniping;
+   - squad sizes, and the optional **reserve funds for minimum squad** rule.
+3. Click **Save rules**.
+
+Rules are **locked while bidding is live**. To change them mid-event, **Pause** in Live Control first. The server refuses any change that would break the current player's leading bid or an existing squad.
+
+Under **Event details** you can change the event name, colours, company name, sponsor text, points or virtual-INR display, result display time, and **manual or automatic** advance to the next player. These can be changed at any time.
+
+## 8. Set the audience display and optional PIN
+
+1. Go to **Audience Display**.
+2. Under **Published fields**, choose what the public sees: department, profile, budgets, squads, recent bids, up next, captain names, sales ticker and final squads. Hidden fields are removed from the data itself, not just hidden on screen.
+3. Optionally set a **PIN** (4–8 digits). Viewers must enter it once. Show it on screen in the room.
+
+The audience link works like a key: **anyone it is forwarded to can watch**. If it leaks, click **Rotate link**. Everyone on the old link is disconnected and must use the new one.
+
+## 9. Set music and sounds
+
+1. Go to **Sound Studio**. Original built-in sounds are already included:
+   - intro music;
+   - player intro sting;
+   - bid slap;
+   - SOLD gavel and cheer;
+   - UNSOLD sting;
+   - final-five-seconds tick;
+   - click.
+2. For any slot you can **Preview**, enable or disable it, set its **volume**, **Upload** a replacement, or **restore the default**.
+3. Only upload music your organisation is **licensed** to play. Do not upload commercial recordings such as a broadcaster's theme without permission.
+4. Set the master, music and effects volumes, and whether music **ducks** under announcements.
+5. **Start shared music cue** plays the music loop on every device that has sound enabled (normally just the projector).
+
+## 10. Activate and check the setup
+
+1. On the event page, review **Setup checks**. They flag problems such as too few players for the minimum squads, a team that cannot afford its minimum squad, or a team without a captain.
+2. Click **Activate (mark ready)**. Errors must be fixed first; warnings are advice.
+
+## 11. Prepare the projector
+
+1. Go to **Audience Display**. **Copy** the link or show the **QR code** for employees.
+2. On the projector computer, click **Open projector mode** (or open the link with `?projector=1`).
+3. On the projector, click **Click to enable sound**. Browsers require one click per device before playing sound.
+4. Press the **fullscreen** button. The controls hide automatically after a few seconds.
+
+Phones and laptops start **muted**, so the room does not echo. The projector is the main speaker.
+
+## 12. Start the event
+
+1. Open **Live Control** and click **Start event**, then confirm.
+
+## 13. Auction each player
+
+1. In the **Queue**, click **On deck** for the next player (or **Put … on deck** on the stage). The projector shows "Up next" and plays the intro sting.
+2. Click **Start bidding**. The timer starts and captains can bid.
+3. Watch bids arrive in **Bids on this lot** and in the public preview.
+4. While a player is live you can:
+   - **+10s / +30s**: add time.
+   - **Pause**: freezes the timer for everyone and blocks bids. **Resume** continues with exactly the time that was left.
+   - **Close bidding & settle**: sells to the current leader now, or marks the player unsold if nobody bid. If a new bid arrives while you confirm, the server asks you to review again.
+   - **Mark unsold**: only possible when there are **no bids**.
+   - **Cancel lot**: requires a reason. No sale is made, bids are kept for the record, and you can put the player back in the queue.
+5. When the timer reaches zero, the system **settles automatically**. The projector shows **SOLD** (with team and amount) or **UNSOLD**. The result stays on screen until you continue.
+6. Click **Next player**. In automatic mode, the next player starts after the result display time.
+
+Use the **arrows** in the queue and **Save order** to change the order, or **Shuffle**. Reordering never affects the player currently up for bidding.
+
+## 14. Run an unsold round
+
+1. In **Live Control**, the **Unsold players** panel lists everyone who went unsold.
+2. Tick the players to bring back, optionally type a **new base price** for each, and click **Create round N**.
+3. They join the queue for the new round. Their earlier unsold appearances stay in the history. Sold players can never re-enter.
+
+## 15. Correct a sale
+
+If a sale was a mistake (for example, the wrong team):
+
+1. **Pause** the auction.
+2. In **Completed sales**, click **Correct** on the sale.
+3. Enter a reason and optionally tick **Requeue the player**.
+4. Confirm. The amount is refunded to the team exactly once, and the player leaves the squad.
+5. The original sale, bids and correction remain in the history and audit log.
+
+## 16. The recovery banner
+
+If the server or the deadline worker restarts unexpectedly during the event, the auction is put into a **recovery pause** automatically:
+
+- the current player's timer is frozen;
+- the leading bid is preserved;
+- **no player is sold automatically** for the time the system was down.
+
+A yellow **Recovery review required** banner appears. To recover:
+
+1. Read the banner. It shows the player, the leader and the time that was left.
+2. Either click **Resume after review** (the player gets at least 10 seconds), **Close bidding & settle**, or **Cancel lot** with a reason.
+
+## 17. End the event
+
+1. Settle or cancel the current player first. The **End event** button stays disabled while a player is up.
+2. Click **End event** and confirm. Players never auctioned remain "pending" in the reports.
+3. The projector shows the completion screen. Viewers can open **Squads** if final squads are published.
+
+## 18. Reports and exports
+
+Go to **Reports**, choose a report and preview it. Then download **CSV** or **XLSX**, or click **All reports (XLSX)**.
+
+| Report | Contents |
+|---|---|
+| Final squads | Team, captain, player, employee ID, department, role, winning amount |
+| Team budget summary | Includes a **reconciliation** check that should say every team reconciles |
+| Financial ledger | Every allocation, adjustment, purchase and reversal |
+| Player status | Sold, unsold and pending players, with round history |
+| Round history | Each round and its results |
+| Bid history | Every accepted bid |
+| Sales & corrections | Every sale and any corrections made |
+
+**Print final squads** opens a print-friendly page.
+
+## 19. Audit log
+
+**Audit Log** lists who did what and when: sign-ins, rule changes, budget adjustments, cancellations, corrections, exports and more. It includes the reason and the before/after values. Filter it by event, action or person. Passwords and link tokens are never recorded.
+
+---
+
+## What captains see
+
+- Their team, remaining purse, squad size, the current player's card, the current bid, the leader, the countdown and recent bids.
+- One big button showing the **exact next amount**, for example **"Bid 250 pts"**. When bidding is not possible it is disabled, with the reason underneath:
+
+| Reason shown under the button | When |
+|---|---|
+| Auction is paused | The event is paused. |
+| You are the highest bidder | Their team already leads. |
+| Your squad is full | The team has reached its maximum squad size. |
+| Not enough funds for the next bid | The next amount exceeds their maximum legal bid. |
+| Offline — reconnecting | The connection dropped. |
+| Synchronising | The screen is catching up after a reconnect. |
+
+- A bid is only counted when the server accepts it. If two captains press at the same moment, exactly one wins and the other sees the new price.
+- Tabs: **Live**, **My Squad** (purse breakdown and players), **All Teams** (budgets and squads) and **Results**.
+
+## What the audience sees
+
+The read-only broadcast screen shows:
+
+- event header and progress;
+- current player card;
+- highest bid and leading team;
+- countdown;
+- team budgets;
+- sales ticker;
+- SOLD/UNSOLD results;
+- paused and waiting screens;
+- final squads.
+
+The audience cannot bid or control anything. It only receives the fields you published.
+
+---
+
+## Pre-event rehearsal checklist
+
+- [ ] Duplicate the real event's configuration into a **practice event** and run a full mock auction: several players, including one unsold, one cancelled lot, one unsold round and one sale correction.
+- [ ] Every captain signs in **on their own phone**, changes the temporary password, and places a practice bid.
+- [ ] Projector computer: open projector mode, **enable sound**, go fullscreen, check speaker volume and the visibility of text from the back of the room.
+- [ ] Check the venue **Wi-Fi** with phones on it. Captains should be on reliable Wi-Fi or mobile data.
+- [ ] Confirm the **audience link** opens on a phone and the projector, and the **PIN** works (if used). Rotate the link if it was shared too widely.
+- [ ] Review **Setup checks**: budgets, squad limits, enrolled players, every team has a captain.
+- [ ] Verify each team's **purse** and **squad limits** on the Teams page.
+- [ ] Decide **manual or automatic** next-player advance, and the result display time.
+- [ ] Test music: start and stop the shared music cue, and check ducking under the SOLD sound.
+- [ ] Practise **Pause / Resume**, **+10s**, **Close bidding**, **Cancel lot**, and what to do if the **recovery banner** appears.
+- [ ] Ask the deployment team to take a **backup** right before the event and confirm the server status page shows everything healthy (Settings → System status).
+- [ ] Export a **test report** (final squads CSV) and print the squads page once.
+- [ ] Have a **spare laptop** signed in as a second admin, in case the main laptop fails.
+- [ ] After the rehearsal, archive or ignore the practice event, then **Activate** the real event.

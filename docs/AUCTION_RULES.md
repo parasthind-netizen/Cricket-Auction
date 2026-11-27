@@ -1,0 +1,101 @@
+# Auction rules
+
+These rules are enforced by the server. The captain app and projector show the same calculations, but only the server decides whether a bid counts.
+
+## Money
+
+- All money is **virtual auction points**. Nobody pays anything.
+- An event can show amounts as "virtual INR" (points × a display rate). This only changes how numbers look; the rules always use whole points.
+
+## Bidding
+
+| Rule | Detail |
+|---|---|
+| First bid | Exactly the player's **base price** |
+| Next bids | Current highest bid **+ increment** |
+| Fixed increment | Default **+50** points |
+| Increment bands (optional) | The band with the largest "from amount" that is ≤ the current highest bid sets the increment. Below the first band the fixed increment applies. Example: bands 200→+100, 500→+250: 100 → 150 → 200 → 300 → 400 → 500 → 750 |
+| One legal amount | The bid button always shows the exact next amount (e.g. **Bid 250 pts**). Jump bids are not supported; a bid for any other amount is rejected as stale |
+| First valid bid wins ties | If two captains press at the same moment, the first bid the database commits leads; the other is rejected and sees the new price |
+
+A captain **cannot bid** when:
+
+- their team already holds the highest bid;
+- their squad is full (maximum squad size reached);
+- the next amount is more than their available funds (see reservation below);
+- the event is paused, in a recovery pause, or no player is up;
+- time has run out;
+- their device is offline or still synchronising (nothing is queued offline).
+
+The reason is shown under the bid button.
+
+## Timer
+
+- Default **30 seconds** per player.
+- **Anti-sniping (on by default):** a valid bid with **5 seconds or less** remaining resets the remaining time to **10 seconds**. It never shortens the clock.
+- **Pause** freezes the clock; **resume** continues with the time that was left (at least 1 second).
+- The admin can **add time** (+10 s / +30 s) while live or paused.
+- After an unexpected server restart the auction is put into a **recovery pause**. Nothing is sold during the interruption; on resume the lot gets at least 10 seconds.
+
+## Settlement
+
+| Situation | Result |
+|---|---|
+| Timer ends with a leader | **SOLD** to the leading team for its bid |
+| Timer ends with no bids | **UNSOLD** |
+| Admin "Close bidding & settle" | Same as timer end, at the current state. If a new bid arrived after the admin looked, the close is rejected and must be confirmed again |
+| Admin "Mark unsold" | Only allowed when there are **no** valid bids |
+| Admin "Cancel lot" (reason required) | No purchase. Bids stay in history. The player can be put back in the queue or left unsold |
+
+The result stays on screen until the admin presses **Next player**, or until the automatic advance delay if the event uses automatic advance.
+
+## Budgets and ledger
+
+- Each team starts with an **initial purse** (default 10,000 points), recorded as an allocation.
+- **Adjustments** (bonus or deduction) need a reason, are allowed only before the event starts or while paused, and cannot make funds negative or invalidate an active leading bid.
+- A **sale debits** the purse once. A **leading bid is only a commitment** — it is shown separately and is not deducted until the sale is final.
+- **Remaining = adjusted budget − spent**, and always reconciles with the ledger (Reports → Team budget summary shows "Reconciles").
+
+## Squads
+
+- Default **minimum 6**, **maximum 10** players per team (teams can have their own limits).
+- Purchases are refused once a squad is full.
+- **Reserve funds for minimum squad** (optional, **off** by default). When on:
+
+  `max bid = remaining − max(0, minimum squad − (squad size + 1)) × default base price`
+
+  so a team always keeps enough to buy a base-price player for each remaining minimum slot. The same formula runs on the server and in the captain app.
+- **Role targets** (batsmen, bowlers, etc.) are informational only; they are not enforced.
+
+## Rounds
+
+- All players start in Round 1.
+- After a pass through the queue, the admin can create a **new round** from selected **unsold** players, optionally with a revised base price.
+- Sold players can never re-enter. Earlier unsold appearances stay in the history.
+
+## Corrections
+
+If a sale was recorded wrongly, the admin pauses the auction and **reverses the sale** with a reason:
+
+- the team is refunded exactly once and the player leaves the squad;
+- the original result, bids and correction stay in history and the audit log;
+- the player can optionally be put back in the queue;
+- a sale can be reversed only once.
+
+Winning amounts are never edited silently and there is no manual "SOLD" button that bypasses bids.
+
+## Defaults
+
+| Setting | Default |
+|---|---|
+| Demo data (development only) | 6 teams, 48 fictional players |
+| Team purse | 10,000 points |
+| Base price | 100 points (players can have their own; events can override) |
+| Increment | +50 points |
+| Player timer | 30 seconds |
+| Anti-sniping | On: ≤5 s left → reset to 10 s |
+| Squad size | minimum 6, maximum 10 |
+| Fund reservation | Off |
+| Next-player advance | Manual |
+| Result display | 8 seconds (used for automatic advance) |
+| Display timezone | Asia/Kolkata (all times stored in UTC) |

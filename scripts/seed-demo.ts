@@ -79,7 +79,7 @@ export async function seedDemo(databaseUrl: string, log = console.log) {
     const link = await getAudienceLinkForAdmin(ctx, auction.id);
     log('Demo data loaded (development only):');
     log(`  Admin:     ${DEMO_ADMIN.username} / ${DEMO_ADMIN.password}`);
-    log(`  Captains:  captain1 … captain6 / ${DEMO_CAPTAIN_PASSWORD}`);
+    log(`  Captains:  captain1..captain6 / ${DEMO_CAPTAIN_PASSWORD}`);
     if (link.active) log(`  Audience:  ${link.url}`);
   } finally {
     await db.$disconnect();

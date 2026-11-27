@@ -1,37 +1,47 @@
 # Implementation checklist
 
-Status legend: [x] done and verified by a check that ran · [~] implemented, verification pending · [ ] not started
+Legend: **[x]** done and verified by a check that ran · **[~]** implemented, not executed in this environment · **[ ]** not done
 
-## Core
-- [x] Prisma schema, migration, partial unique indexes and CHECK constraints
-- [x] Authoritative command path (idempotency, auction-row lock, DB clock)
-- [x] Bidding, anti-sniping, pause/resume/add-time, settlement, cancel, unsold, rounds
-- [x] Sale correction (reverse + optional requeue)
-- [x] DB-backed job worker logic (claim/skip-locked/retry, stale deadline no-op)
-- [~] Recovery barrier + heartbeats (logic written; tests pending)
-- [x] Engine integration tests (criteria 1–9, 13) passing on real PostgreSQL
+## Core engine
+- [x] Prisma schema, init migration, partial unique indexes, CHECK constraints (constraint test)
+- [x] Single command path with idempotency (actor + action + payload hash), auction-row lock, DB clock after locks
+- [x] Bids: base price first, fixed/band increments, exact next amount only, leader/full squad/funds/paused/expired rejections
+- [x] Anti-sniping with persisted deadline; stale timeout jobs are no-ops (deadlineVersion)
+- [x] Pause/resume/add-time with frozen remaining duration
+- [x] Idempotent settlement (sale + roster + ledger debit), unsold, cancel with reason, mark-unsold only without bids
+- [x] Rounds from unsold players, appearance history preserved
+- [x] Sale correction (pause required, refund once, optional requeue, audit)
+- [x] Budget adjustments with reasons; cannot go negative or invalidate a leading bid
+- [x] DB-backed worker (SKIP LOCKED claiming, retries, overdue sweeper), auto-advance
+- [x] Recovery barrier: heartbeats, unclean API/worker restart → recovery pause, worker waits for API heartbeat, admin resume
+- [x] Event isolation; DB prevents two active lots
 
 ## Server
-- [ ] HTTP API (auth, admin CRUD, captain, public, media, reports, status)
-- [ ] Socket.IO (auth, rooms, snapshot handshake, commands, revocation)
-- [ ] Outbox publisher (LISTEN/NOTIFY + polling)
-- [ ] Worker process entry
-- [ ] Players: CRUD, import (CSV/XLSX preview/commit), export, photos
-- [ ] Media storage abstraction, image re-encode, audio validation
-- [ ] Reports/exports with formula escaping; print view
-- [ ] Audit log API, status page
+- [x] Auth: Argon2id, DB sessions (hashed tokens, idle + absolute expiry), throttling, logout, password change, forced change for temporary credentials, admin reset links
+- [x] CSRF header + origin checks, security headers (CSP, HSTS in prod), request IDs, structured logs with token/cookie redaction
+- [x] Admin API: settings, users/captains, players (CRUD, archive, photos with re-encode), CSV/XLSX import preview → atomic commit, export, teams, templates, enrollments, audience link/QR/PIN/rotate/revoke, Sound Studio, reports, audit, status
+- [x] Captain and public (audience) APIs with allowlisted projections; access-controlled media
+- [x] Socket.IO: cookie auth, origin validation, join-then-snapshot handshake, command path, prompt revocation (captain removal, session revoke, link rotation) + 30 s sweep
+- [x] Durable outbox publisher (LISTEN/NOTIFY + polling), duplicate-tolerant clients
+- [x] Reports reconcile with roster/ledger; formula-injection neutralised; print view
 
 ## Client
-- [ ] Design system, layout, auth pages
-- [ ] Admin: Overview, Auctions, Players, Teams, Captains, Live Control, Audience Display, Sound Studio, Reports, Audit Log, Settings
-- [ ] Captain app
-- [ ] Audience/projector
-- [ ] Audio engine (unlock, mute, ducking, dedupe)
+- [x] Admin: Overview, Auctions, Players, Teams, Captains, Live Control, Audience Display, Sound Studio, Reports, Audit Log, Settings
+- [x] Captain mobile app (exact-amount bid button, disabled reasons, in-flight guard, squad/teams/results tabs)
+- [x] Audience / projector (1920×1080 and phones), fullscreen, SOLD/UNSOLD/paused/waiting/offline/completed screens, final squads
+- [x] Audio engine: per-device unlock, mute/volume, ducking, overlap cap, stop-all, dedupe; accepted-bid slap and SOLD only after server events (browser test)
+- [x] Original synthesised sound set + generator + licence note
 
-## Assets, ops, docs
-- [ ] Original synthesized audio + generator
-- [ ] Demo seed / production seed / create-admin CLI
-- [ ] Dockerfile, compose, Caddy, backup/restore, deploy scripts
-- [ ] Docs: README, architecture, rules, operations/runbook, quick-start, rehearsal checklist
-- [ ] E2E (Playwright), load test
-- [ ] CLAUDE.md
+## Quality
+- [x] Lint (ESLint 10 + typescript-eslint), typecheck (TS 6), production build
+- [x] Integration tests on real PostgreSQL 18 (acceptance criteria 1–15, 17)
+- [x] Playwright flow: admin + two captains (one mobile) + projector 1920×1080; pause/resume, timer settle, roster/budget, CSV export, sound checks
+- [x] Load test run: 300 spectators + 12 captains, 60 s (see docs/LOAD_TEST.md)
+- [~] Backup/restore test (criterion 18) written (`tests/integration/backup-restore.test.ts`); skipped locally because PostgreSQL client tools (pg_dump/pg_restore) were not available. Run with `PG_BIN=<path to PG 18 bin> npm test`.
+
+## Deployment (handled by the deployment engineer)
+- [~] Dockerfile, docker-compose.yml, Caddyfile, .env.example, backup/restore/deploy scripts (bash syntax-checked; Docker not available in the dev environment, so never built or run here)
+- [~] EC2 runbook: docs/DEPLOYMENT.md
+
+## Docs
+- [x] CLAUDE.md, README.md, docs/ADMIN_GUIDE.md (quick start + rehearsal checklist), docs/AUCTION_RULES.md, docs/ARCHITECTURE.md, docs/DEPLOYMENT.md, docs/LOAD_TEST.md

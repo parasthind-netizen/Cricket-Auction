@@ -1,0 +1,68 @@
+# CLAUDE.md
+
+Guidance for Claude Code (and humans) working in this repository: **Techsara Premier League — Auction Arena**, an internal office cricket player auction (admin dashboard, captain mobile bidding, read-only audience/projector link).
+
+## Commands
+
+| Task | Command |
+|---|---|
+| Install | `npm install` (runs `prisma generate`) |
+| Run everything locally | `npm run dev` — embedded PostgreSQL :54329 (`.data/pg`), migrations, demo seed, API :3000, worker, Vite :5173 |
+| Demo logins (dev only) | `admin / DemoAdmin2026`, `captain1..captain6 / DemoCaptain2026` |
+| Lint / types | `npm run lint`, `npm run typecheck` |
+| Build | `npm run build` (Vite → `dist/client`, esbuild → `dist/server`) |
+| Unit + integration tests | `npm test` (real PostgreSQL 18 via embedded-postgres on :54330) |
+| One test file | `node scripts/vitest.mjs run tests/integration/bidding.test.ts` |
+| Browser tests | `npm run build && npx playwright install chromium && npm run test:e2e` (server: `scripts/e2e-server.ts`, :4173) |
+| Load test | `npm run load-test -- --base http://localhost:4173 --spectators 300 --captains 12 --duration 60` |
+| New migration | `npm run db:migrate:dev -- --name <name>` then **review the SQL** (see invariants) |
+| Regenerate sounds | `npm run audio:generate` |
+| First admin (prod) | `docker compose run --rm api node dist/server/create-admin.js` |
+
+Always run vitest through `scripts/vitest.mjs` (the npm scripts do). On Windows a lower-case drive letter in the cwd (`c:\…`) makes Vitest load twice and fail with "failed to find the current suite"; the wrapper upper-cases it.
+
+## Layout
+
+```
+src/shared/   rules (bid amounts, eligibility, reservation, anti-snipe), zod schemas, wire types, sync (client convergence)
+src/server/
+  domain/     commands.ts (single command path), lots.ts (settlement), tx.ts (locking/outbox), jobs.ts, recovery.ts, snapshot.ts (projections)
+  services/   admin CRUD: auctions, teams, enrollment, players (+import/export), users, media, audience, reports
+  http/       express app, middleware (session, CSRF, origin), routes (auth, admin, captain, public, media)
+  realtime/   Socket.IO server (io.ts), outbox publisher, in-process bus
+  main.ts / worker-main.ts / server.ts / worker.ts
+src/client/   React app: pages/admin, pages/captain, pages/live (audience/projector), lib (api, live sync, audio engine)
+prisma/       schema + migrations (init migration has hand-written constraints)
+scripts/      dev, seeds, create-admin, build, load test, audio generator, backup/restore/deploy (bash)
+tests/        unit/ and integration/ (real Postgres); e2e/ Playwright
+docs/         ADMIN_GUIDE, AUCTION_RULES, ARCHITECTURE, DEPLOYMENT, LOAD_TEST
+```
+
+## Invariants — do not break
+
+1. **One authoritative command path.** Bids and lifecycle actions go through `executeCommand` (`src/server/domain/commands.ts`), from HTTP and Socket.IO alike. Every command carries an idempotency key bound to (actor, action, payload hash); accepted *and* rejected outcomes are recorded.
+2. **All auction writes use `withAuctionTx`**, which locks the `Auction` row first. Lock order: Auction → Appearance → Team (by id). Deadline decisions use `dbNow()` (`clock_timestamp()`) *after* the locks, never `now()` or app time.
+3. **Every state change bumps `Auction.version` and writes one `AuctionEvent` outbox row in the same transaction** (`emitEvent`). Clients rely on versions only moving forward. Publication happens after commit (LISTEN/NOTIFY + polling).
+4. **Never trust a submitted team id.** Captain authorisation is derived from the session user's team membership.
+5. **Public data is an allowlist** (`buildSnapshot` / `buildRosters` / `filterEventData`). Never send employee IDs, emails, private notes or audit data to `public` or `captain` audiences. Hiding with CSS is not enough.
+6. **Money is integer points.** No floats. Team `budgetTotal`/`spent`/`squadCount` must reconcile with `LedgerEntry`/`RosterEntry`/`Sale` (`budgetSummary` checks it).
+7. **Settlement is idempotent and timer jobs carry `deadlineVersion`**; any extension/pause/add-time bumps it so stale jobs become no-ops. Browser tabs never settle lots.
+8. **Recovery barrier:** API and worker register in `ServiceInstance` before serving/processing; unclean restarts, graceful stops and stale peer heartbeats recovery-pause LIVE auctions. Never auto-sell after downtime.
+9. **Hand-written DB constraints** live at the end of `prisma/migrations/*_init/migration.sql` (partial unique indexes, CHECKs, extra FKs). Prisma does not know about the partial indexes — review every generated migration and never let it drop them. `tests/integration/reports-imports.test.ts` asserts they exist.
+10. **Sounds/celebrations only from fresh, unseen events** (`src/shared/sync.ts`). Snapshots and replays are silent; rejected bids are never broadcast. Each device unlocks audio itself.
+11. **Archive, don't delete** history (auctions, players, teams, sales, bids, corrections).
+
+## Gotchas
+
+- Prisma 7 uses the `prisma-client` generator (output `src/server/generated/prisma`, gitignored) with `@prisma/adapter-pg`. `prisma.config.ts` holds the datasource URL.
+- `$queryRaw` cannot deserialize `void` — use `$executeRaw` for `pg_notify` and `pg_advisory_xact_lock`.
+- TypeScript 6: no `baseUrl`; the `@shared/*` alias is in `tsconfig.json`, `vite.config.ts` and `vitest.config.ts`.
+- Express 5 wildcard routes use `/{*rest}`.
+- Tailwind 4 is CSS-first (`src/client/styles.css` `@theme`). A component's own `inline-flex` beats a passed `hidden`; wrap in a span for responsive hiding.
+- Local PostgreSQL is started detached with `pg_ctl` (log file, ignored stdio). Spawning it with pipes leaves a wedged server if the parent dies.
+- Session cookie is `__Host-tsa_session` when `COOKIE_SECURE`; audience cookies are `tsa_aud_<auctionId>`. Mutations need `X-CSRF-Token` (from `/api/auth/me`) and an allowed `Origin`.
+- Demo credentials exist only in `scripts/seed-demo.ts`, which refuses `NODE_ENV=production`. Production gets no fixed password.
+
+## Status
+
+See `IMPLEMENTATION_CHECKLIST.md`. Deployment (EC2/Docker) is handled by a separate deployment engineer using `docs/DEPLOYMENT.md`; those files were not executed in the development environment.
