@@ -151,6 +151,7 @@ export async function buildSnapshot(ctx: Ctx, auctionId: string, audience: Audie
           productName: app?.productName ?? 'Techsara Premier League — Auction Arena',
           companyName: auction.companyName ?? app?.companyName ?? 'Techsara Solutions',
           companyLogoUrl: mediaUrl(auction.companyLogoId ?? app?.companyLogoId),
+          backgroundUrl: mediaUrl(auction.backgroundId ?? app?.backgroundId),
           sponsorText: auction.sponsorText,
           status: auction.status,
           theme: themeOf(auction.theme),

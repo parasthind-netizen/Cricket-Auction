@@ -33,6 +33,7 @@ export function ProjectorView({ snapshot: s, remainingMs, conn, rosters, celebra
   const timerSize = Math.round(Math.max(96, Math.min(180, vh * 0.17)));
   return (
     <div className={clsx('stadium pitch-lines relative flex flex-col overflow-hidden text-white', preview ? 'h-full' : 'min-h-dvh lg:h-dvh')}>
+      {s.auction.backgroundUrl && <BackgroundImage url={s.auction.backgroundUrl} dim={s.display.backgroundDim ?? 60} />}
       {/* Header */}
       <header className="relative z-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-white/[0.08] bg-navy-950/60 px-4 py-3 backdrop-blur-xl sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
@@ -209,4 +210,19 @@ function useViewportHeight(fixed?: number) {
     return () => window.removeEventListener('resize', on);
   }, [fixed]);
   return fixed ?? h;
+}
+
+/** Uploaded background image, darkened by the event's "darken" setting so text stays readable. */
+function BackgroundImage({ url, dim }: { url: string; dim: number }) {
+  const a = (v: number) => Math.max(0, Math.min(95, v)) / 100;
+  return (
+    <>
+      <div className="pointer-events-none absolute inset-0 bg-cover bg-center" style={{ backgroundImage: `url("${url}")` }} aria-hidden />
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{ background: `linear-gradient(180deg, rgb(3 9 22 / ${a(dim + 15)}) 0%, rgb(3 9 22 / ${a(dim)}) 35%, rgb(3 9 22 / ${a(dim)}) 65%, rgb(3 9 22 / ${a(dim + 20)}) 100%)` }}
+        aria-hidden
+      />
+    </>
+  );
 }

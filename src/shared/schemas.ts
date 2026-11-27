@@ -93,6 +93,7 @@ export const displaySchema = z.object({
   showCaptainNames: z.boolean(),
   showSalesTicker: z.boolean(),
   showFinalSquads: z.boolean(),
+  backgroundDim: z.number().int().min(0).max(90),
 });
 
 export const audioSettingsSchema = z.object({

@@ -112,6 +112,28 @@ export function adminRouter(ctx: Ctx, realtime: RealtimeInfo) {
     res.json({ assetId: asset.id, url: `/media/${asset.id}` });
   });
 
+  // Audience/projector background image (application default).
+  const notifyOpenAuctions = async (actorUserId: string | null, data: Record<string, unknown>) => {
+    const open = await ctx.db.auction.findMany({ where: { status: { notIn: ['ARCHIVED'] } }, select: { id: true } });
+    for (const a of open) await withAuctionTx(ctx, a.id, (tx) => emitEvent(tx, a.id, 'AUCTION_UPDATED', data, actorUserId));
+  };
+  r.post('/settings/background', upload.single('file'), async (req, res) => {
+    if (!req.file) throw new AppError('VALIDATION', 'Choose an image to upload');
+    const actor = actorOf(req);
+    const asset = await storeImage(ctx, { buffer: req.file.buffer, originalName: req.file.originalname, kind: 'BACKGROUND', userId: actor.userId });
+    await ctx.db.appSettings.upsert({ where: { id: 1 }, create: { id: 1, backgroundId: asset.id }, update: { backgroundId: asset.id } });
+    await writeAudit(ctx.db, actor, { action: 'settings.background', entityType: 'MediaAsset', entityId: asset.id });
+    await notifyOpenAuctions(actor.userId, { background: true });
+    res.json({ assetId: asset.id, url: `/media/${asset.id}` });
+  });
+  r.delete('/settings/background', async (req, res) => {
+    const actor = actorOf(req);
+    await ctx.db.appSettings.upsert({ where: { id: 1 }, create: { id: 1 }, update: { backgroundId: null } });
+    await writeAudit(ctx.db, actor, { action: 'settings.backgroundRemoved', entityType: 'AppSettings' });
+    await notifyOpenAuctions(actor.userId, { background: true });
+    res.json({ ok: true });
+  });
+
   // --- Users / captains ---------------------------------------------------------
   r.get('/users', async (req, res) => {
     const role = req.query.role === 'ADMIN' || req.query.role === 'CAPTAIN' ? req.query.role : undefined;
@@ -261,6 +283,21 @@ export function adminRouter(ctx: Ctx, realtime: RealtimeInfo) {
       await tx.auction.update({ where: { id }, data: { companyLogoId: assetId } });
       await writeAudit(tx, actor, { action: 'auction.companyLogo', auctionId: id, entityType: 'Auction', entityId: id });
       await emitEvent(tx, id, 'AUCTION_UPDATED', { companyLogo: true }, actor.userId);
+    });
+    res.json({ assetId, url: assetId ? `/media/${assetId}` : null });
+  });
+
+  // Per-event background image (no file = use the application background).
+  r.post('/auctions/:id/background', upload.single('file'), async (req, res) => {
+    const id = String(req.params.id);
+    await auctionOr404(id);
+    const actor = actorOf(req);
+    let assetId: string | null = null;
+    if (req.file) assetId = (await storeImage(ctx, { buffer: req.file.buffer, originalName: req.file.originalname, kind: 'BACKGROUND', userId: actor.userId })).id;
+    await withAuctionTx(ctx, id, async (tx) => {
+      await tx.auction.update({ where: { id }, data: { backgroundId: assetId } });
+      await writeAudit(tx, actor, { action: assetId ? 'auction.background' : 'auction.backgroundCleared', auctionId: id, entityType: 'Auction', entityId: id });
+      await emitEvent(tx, id, 'AUCTION_UPDATED', { background: true }, actor.userId);
     });
     res.json({ assetId, url: assetId ? `/media/${assetId}` : null });
   });

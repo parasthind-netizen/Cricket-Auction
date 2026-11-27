@@ -217,6 +217,44 @@ describe('public projection (criterion 12)', () => {
     expect(forged.error.code).toBe('FORBIDDEN');
   });
 
+  it('background images: app default, per-event override, served only to allowed viewers', async () => {
+    const f = await seedAuction(ctx);
+    const { admin } = await clients(f);
+    const img = await sharp({ create: { width: 1600, height: 900, channels: 3, background: '#123456' } }).jpeg().toBuffer();
+    const upload = async (url: string) => {
+      const form = new FormData();
+      form.append('file', new Blob([img], { type: 'image/jpeg' }), 'bg.jpg');
+      const r = await admin.req('POST', url, form);
+      expect(r.status).toBe(200);
+      return r.json.url as string;
+    };
+    const appBg = await upload('/api/admin/settings/background');
+    const { aud } = await audienceClient(f);
+    let snap = (await aud.req('GET', `/api/public/auctions/${f.auctionId}/snapshot`)).json as LiveSnapshot;
+    expect(snap.auction.backgroundUrl).toBe(appBg);
+    const media = await aud.req('GET', appBg, undefined, { raw: true });
+    expect(media.status).toBe(200);
+    expect(media.headers.get('content-type')).toBe('image/webp');
+    expect((await new TestClient(base).req('GET', appBg, undefined, { raw: true })).status).toBe(404);
+
+    const eventBg = await upload(`/api/admin/auctions/${f.auctionId}/background`);
+    snap = (await aud.req('GET', `/api/public/auctions/${f.auctionId}/snapshot`)).json as LiveSnapshot;
+    expect(snap.auction.backgroundUrl).toBe(eventBg);
+    expect((await aud.req('GET', eventBg, undefined, { raw: true })).status).toBe(200);
+
+    // Clearing the event background falls back to the application background.
+    expect((await admin.req('POST', `/api/admin/auctions/${f.auctionId}/background`, new FormData())).status).toBe(200);
+    snap = (await aud.req('GET', `/api/public/auctions/${f.auctionId}/snapshot`)).json as LiveSnapshot;
+    expect(snap.auction.backgroundUrl).toBe(appBg);
+    expect((await admin.req('DELETE', '/api/admin/settings/background')).status).toBe(200);
+    snap = (await aud.req('GET', `/api/public/auctions/${f.auctionId}/snapshot`)).json as LiveSnapshot;
+    expect(snap.auction.backgroundUrl).toBeNull();
+    // Non-images are refused.
+    const bad = new FormData();
+    bad.append('file', new Blob([Buffer.from('<svg onload=alert(1)>')], { type: 'image/svg+xml' }), 'x.svg');
+    expect((await admin.req('POST', '/api/admin/settings/background', bad)).status).toBe(400);
+  });
+
   it('rotating the link invalidates the old token, sessions and live sockets', async () => {
     const f = await seedAuction(ctx);
     const { admin } = await clients(f);

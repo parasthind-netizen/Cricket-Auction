@@ -101,6 +101,7 @@ enum MediaKind {
   TEAM_LOGO
   COMPANY_LOGO
   AUDIO
+  BACKGROUND
 }
 
 enum AudioSlot {
@@ -132,6 +133,7 @@ model AppSettings {
   productName     String   @default("Techsara Premier League — Auction Arena")
   companyName     String   @default("Techsara Solutions")
   companyLogoId   String?
+  backgroundId    String?
   defaultTimezone String   @default("Asia/Kolkata")
   sessionHours    Int      @default(12)
   updatedAt       DateTime @updatedAt @db.Timestamptz(3)
@@ -242,6 +244,7 @@ model Auction {
   timezone    String        @default("Asia/Kolkata")
   companyName String?
   companyLogoId String?
+  backgroundId  String?
   sponsorText String?
   theme       Json
   status      AuctionStatus @default(DRAFT)

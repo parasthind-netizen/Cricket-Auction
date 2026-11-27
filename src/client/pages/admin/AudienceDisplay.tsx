@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { Copy, ExternalLink, KeyRound, RefreshCw, ShieldOff } from 'lucide-react';
+import { Copy, ExternalLink, Image as ImageIcon, KeyRound, RefreshCw, ShieldOff } from 'lucide-react';
 import type { AdminSnapshot, DisplaySettings } from '@shared/types';
 import { DEFAULT_DISPLAY } from '@shared/types';
 import { api, errorMessage } from '../../lib/api';
@@ -139,6 +139,7 @@ function Body({ auctionId }: { auctionId: string }) {
             )}
           </div>
         </Card>
+        <BackgroundCard auctionId={auctionId} eventBackgroundId={auction.data?.backgroundId ?? null} dim={display.backgroundDim} onDim={(v) => saveDisplay({ ...display, backgroundDim: v })} onChange={refresh} />
         <Card>
           <CardHeader title="Published fields" subtitle="Hidden fields are removed from the public data on the server, not just hidden on screen. Employee IDs, emails and notes are never published." />
           <div className="space-y-4 p-5">
@@ -159,5 +160,48 @@ function Body({ auctionId }: { auctionId: string }) {
         <div className="p-4">{snap.data ? <ScaledPreview><ProjectorView snapshot={{ ...snap.data, display }} remainingMs={snap.data.lot?.remainingMs ?? null} conn="live" preview /></ScaledPreview> : <LoadingBlock />}</div>
       </Card>
     </div>
+  );
+}
+
+function BackgroundCard({ auctionId, eventBackgroundId, dim, onDim, onChange }: { auctionId: string; eventBackgroundId: string | null; dim: number; onDim: (v: number) => void; onChange: () => void }) {
+  const app = useQuery({ queryKey: ['app-settings'], queryFn: () => api.get<{ backgroundId: string | null }>('/api/admin/settings') });
+  const [localDim, setLocalDim] = useState(dim);
+  useEffect(() => setLocalDim(dim), [dim]);
+  const effective = eventBackgroundId ?? app.data?.backgroundId ?? null;
+  const upload = async (file: File | null) => {
+    try {
+      if (file) await api.upload(`/api/admin/auctions/${auctionId}/background`, file, file.name);
+      else await api.post(`/api/admin/auctions/${auctionId}/background`, new FormData());
+      toast.success(file ? 'Event background updated on all screens' : 'Using the application background');
+      onChange();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    }
+  };
+  return (
+    <Card>
+      <CardHeader title="Background image" subtitle={eventBackgroundId ? 'This event uses its own background.' : app.data?.backgroundId ? 'Using the application background (Settings).' : 'No background image — the default stadium lights are shown.'} />
+      <div className="space-y-4 p-5">
+        <div className="flex flex-wrap items-center gap-3">
+          {effective && <img src={`/media/${effective}`} alt="Current background" className="aspect-video w-48 rounded-xl border border-white/10 object-cover" />}
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-sm font-semibold text-white hover:bg-white/5">
+            <ImageIcon className="size-4" /> {eventBackgroundId ? 'Replace for this event' : 'Upload for this event'}
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Upload event background image" onChange={(e) => {
+              const file = e.target.files?.[0] ?? null;
+              e.target.value = '';
+              if (file) void upload(file);
+            }} />
+          </label>
+          {eventBackgroundId && (
+            <Button variant="ghost" size="sm" onClick={() => void upload(null)}>
+              Use application background
+            </Button>
+          )}
+        </div>
+        <Field label={`Darken background: ${localDim}%`} htmlFor="bg-dim" hint="Higher keeps names and numbers readable over busy photos.">
+          <input id="bg-dim" type="range" min={0} max={90} step={5} value={localDim} onChange={(e) => setLocalDim(Number(e.target.value))} onPointerUp={() => onDim(localDim)} onKeyUp={() => onDim(localDim)} className="accent-emerald-400" />
+        </Field>
+      </div>
+    </Card>
   );
 }

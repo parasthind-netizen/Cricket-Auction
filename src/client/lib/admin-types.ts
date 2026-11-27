@@ -25,6 +25,7 @@ export interface AuctionDetail {
   timezone: string;
   companyName: string | null;
   companyLogoId: string | null;
+  backgroundId: string | null;
   sponsorText: string | null;
   theme: Theme;
   status: AuctionStatus;

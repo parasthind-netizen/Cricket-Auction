@@ -38,6 +38,8 @@ export interface DisplaySettings {
   showCaptainNames: boolean;
   showSalesTicker: boolean;
   showFinalSquads: boolean;
+  /** How much to darken an uploaded background image (0–90 %) so text stays readable. */
+  backgroundDim: number;
 }
 
 export interface AudioSettings {
@@ -145,6 +147,7 @@ export interface LiveSnapshot {
     productName: string;
     companyName: string;
     companyLogoUrl: string | null;
+    backgroundUrl: string | null;
     sponsorText: string | null;
     status: AuctionStatus;
     theme: Theme;
@@ -344,6 +347,7 @@ export const DEFAULT_DISPLAY: DisplaySettings = {
   showCaptainNames: true,
   showSalesTicker: true,
   showFinalSquads: true,
+  backgroundDim: 60,
 };
 
 export const DEFAULT_AUDIO: AudioSettings = {

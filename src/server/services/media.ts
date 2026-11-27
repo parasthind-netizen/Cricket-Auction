@@ -39,7 +39,7 @@ function sanitizeName(name: string | undefined) {
 
 export async function storeImage(
   ctx: Ctx,
-  input: { buffer: Buffer; originalName?: string; kind: Extract<MediaKind, 'PLAYER_PHOTO' | 'TEAM_LOGO' | 'COMPANY_LOGO'>; userId: string | null },
+  input: { buffer: Buffer; originalName?: string; kind: Extract<MediaKind, 'PLAYER_PHOTO' | 'TEAM_LOGO' | 'COMPANY_LOGO' | 'BACKGROUND'>; userId: string | null },
 ) {
   if (input.buffer.length > ctx.config.limits.photoBytes) {
     throw new AppError('VALIDATION', `Image is larger than ${Math.round(ctx.config.limits.photoBytes / 1024 / 1024)} MB`);
@@ -61,7 +61,9 @@ export async function storeImage(
 
   const pipeline = sharp(input.buffer, { limitInputPixels: MAX_DIM * MAX_DIM }).rotate();
   const out =
-    input.kind === 'PLAYER_PHOTO'
+    input.kind === 'BACKGROUND'
+      ? await pipeline.resize(2560, 1440, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer({ resolveWithObject: true })
+      : input.kind === 'PLAYER_PHOTO'
       ? await pipeline.resize(640, 640, { fit: 'cover', position: 'attention' }).webp({ quality: 84 }).toBuffer({ resolveWithObject: true })
       : await pipeline.resize(512, 512, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 90, alphaQuality: 100 }).toBuffer({ resolveWithObject: true });
 
@@ -115,9 +117,9 @@ async function referencingAuctions(db: Db, assetId: string): Promise<{ auctionId
   const [apps, teams, auctions, slots, app] = await Promise.all([
     db.appearance.findMany({ where: { photoId: assetId }, select: { auctionId: true }, distinct: ['auctionId'] }),
     db.team.findMany({ where: { logoId: assetId }, select: { auctionId: true } }),
-    db.auction.findMany({ where: { companyLogoId: assetId }, select: { id: true } }),
+    db.auction.findMany({ where: { OR: [{ companyLogoId: assetId }, { backgroundId: assetId }] }, select: { id: true } }),
     db.audioSlotConfig.findMany({ where: { assetId }, select: { auctionId: true } }),
-    db.appSettings.findFirst({ where: { companyLogoId: assetId }, select: { id: true } }),
+    db.appSettings.findFirst({ where: { OR: [{ companyLogoId: assetId }, { backgroundId: assetId }] }, select: { id: true } }),
   ]);
   apps.forEach((a) => ids.add(a.auctionId));
   teams.forEach((t) => ids.add(t.auctionId));

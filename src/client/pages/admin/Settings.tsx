@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { Upload } from 'lucide-react';
+import { Image as ImageIcon, Upload } from 'lucide-react';
 import { formatDateTime } from '@shared/format';
 import { api, errorMessage } from '../../lib/api';
 import { usePrefs } from '../../lib/prefs';
@@ -10,6 +10,7 @@ import { UsersManager } from './Captains';
 import { SystemHealth } from './Overview';
 
 interface AppSettings {
+  backgroundId: string | null;
   productName: string;
   companyName: string;
   companyLogoId: string | null;
@@ -73,6 +74,37 @@ export default function SettingsPage() {
                 </label>
               </Field>
               {f.companyLogoId && <img src={`/media/${f.companyLogoId}`} alt="Company logo" className="h-16 w-auto rounded bg-white/5 p-2" />}
+              <div className="space-y-2 md:col-span-2">
+                <div className="text-sm font-medium text-slate-200">Audience & projector background</div>
+                <p className="text-xs text-slate-400">Shown behind the live screen for every event (an event can use its own on Audience Display). JPEG, PNG or WebP, ideally 1920×1080. It is darkened automatically so text stays readable.</p>
+                <div className="flex flex-wrap items-center gap-3">
+                  {f.backgroundId && (
+                    <img src={`/media/${f.backgroundId}`} alt="Current background" className="aspect-video w-48 rounded-xl border border-white/10 object-cover" />
+                  )}
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-sm font-semibold text-white hover:bg-white/5">
+                    <ImageIcon className="size-4" /> {f.backgroundId ? 'Replace background' : 'Upload background'}
+                    <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Upload background image" onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      try {
+                        await api.upload('/api/admin/settings/background', file, file.name);
+                        toast.success('Background updated on all live screens');
+                        void qc.invalidateQueries({ queryKey: ['app-settings'] });
+                      } catch (err) { toast.error(errorMessage(err)); }
+                    }} />
+                  </label>
+                  {f.backgroundId && (
+                    <Button variant="ghost" size="sm" onClick={async () => {
+                      try {
+                        await api.del('/api/admin/settings/background');
+                        toast.success('Background removed');
+                        void qc.invalidateQueries({ queryKey: ['app-settings'] });
+                      } catch (err) { toast.error(errorMessage(err)); }
+                    }}>Remove</Button>
+                  )}
+                </div>
+              </div>
             </div>
           )}
         </Card>
