@@ -1,0 +1,629 @@
+// Techsara Auction Arena — data model.
+//
+// IMPORTANT: prisma/migrations/*_init/migration.sql also contains hand-written
+// partial unique indexes and CHECK constraints that Prisma cannot express.
+// They are the database boundary for the auction correctness guarantees.
+// When generating a new migration, review it and never let it drop:
+//   Appearance_one_active_per_auction, Appearance_one_open_per_enrollment,
+//   Sale_one_active_per_player, RosterEntry_one_active_per_player,
+//   LedgerEntry_one_purchase_per_sale, LedgerEntry_one_reversal_per_sale,
+//   and the *_check constraints. tests/integration/constraints.test.ts verifies them.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/server/generated/prisma"
+  runtime      = "nodejs"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  ADMIN
+  CAPTAIN
+}
+
+enum AuctionStatus {
+  DRAFT
+  READY
+  LIVE
+  PAUSED
+  COMPLETED
+  ARCHIVED
+}
+
+enum AppearanceStatus {
+  QUEUED
+  LIVE
+  PAUSED
+  SOLD
+  UNSOLD
+  CANCELLED
+  REVERSED
+}
+
+enum EnrollmentStatus {
+  PENDING
+  ACTIVE
+  SOLD
+  UNSOLD
+  UNAVAILABLE
+  WITHDRAWN
+}
+
+enum PlayerRole {
+  BATSMAN
+  BOWLER
+  ALL_ROUNDER
+  WICKETKEEPER
+}
+
+enum Availability {
+  AVAILABLE
+  UNAVAILABLE
+  WITHDRAWN
+}
+
+enum LedgerType {
+  ALLOCATION
+  ADJUSTMENT
+  PURCHASE
+  REVERSAL
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  DONE
+  SKIPPED
+  FAILED
+}
+
+enum IncrementMode {
+  FIXED
+  BANDS
+}
+
+enum AdvanceMode {
+  MANUAL
+  AUTO
+}
+
+enum CurrencyMode {
+  POINTS
+  INR
+}
+
+enum MediaKind {
+  PLAYER_PHOTO
+  TEAM_LOGO
+  COMPANY_LOGO
+  AUDIO
+}
+
+enum AudioSlot {
+  INTRO_MUSIC
+  PLAYER_INTRO
+  BID
+  SOLD
+  UNSOLD
+  TICK
+  CLICK
+}
+
+enum ServiceStatus {
+  STARTING
+  RUNNING
+  STOPPED
+  CRASHED
+}
+
+enum ImportStatus {
+  PREVIEW
+  COMMITTED
+  DISCARDED
+}
+
+/// Application-wide (not per-event) settings. Singleton row id = 1.
+model AppSettings {
+  id              Int      @id @default(1)
+  productName     String   @default("Techsara Premier League — Auction Arena")
+  companyName     String   @default("Techsara Solutions")
+  companyLogoId   String?
+  defaultTimezone String   @default("Asia/Kolkata")
+  sessionHours    Int      @default(12)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+}
+
+model User {
+  id                 String    @id @default(uuid(7))
+  username           String    @unique
+  displayName        String
+  email              String?
+  role               UserRole
+  passwordHash       String
+  mustChangePassword Boolean   @default(true)
+  isActive           Boolean   @default(true)
+  lastLoginAt        DateTime? @db.Timestamptz(3)
+  createdAt          DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(3)
+
+  sessions       Session[]
+  resetTokens    PasswordResetToken[] @relation("ResetFor")
+  captainOfTeams Team[]
+  bids           Bid[]
+}
+
+model Session {
+  id            String    @id // SHA-256 of the cookie token; plaintext is never stored
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  csrfToken     String
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  lastSeenAt    DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt     DateTime  @db.Timestamptz(3)
+  revokedAt     DateTime? @db.Timestamptz(3)
+  revokedReason String?
+  ip            String?
+  userAgent     String?
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id          String    @id @default(uuid(7))
+  userId      String
+  user        User      @relation("ResetFor", fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash   String    @unique
+  expiresAt   DateTime  @db.Timestamptz(3)
+  usedAt      DateTime? @db.Timestamptz(3)
+  createdById String?
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([userId])
+}
+
+model LoginThrottle {
+  key         String    @id
+  failures    Int       @default(0)
+  windowStart DateTime  @db.Timestamptz(3)
+  lockedUntil DateTime? @db.Timestamptz(3)
+}
+
+model MediaAsset {
+  id           String    @id @default(uuid(7))
+  kind         MediaKind
+  storageKey   String    @unique
+  mimeType     String
+  sizeBytes    Int
+  width        Int?
+  height       Int?
+  sha256       String
+  originalName String?
+  license      String?
+  attribution  String?
+  createdById  String?
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+}
+
+model Player {
+  id               String       @id @default(uuid(7))
+  employeeId       String       @unique
+  fullName         String
+  department       String?
+  email            String?
+  role             PlayerRole
+  battingStyle     String?
+  bowlingStyle     String?
+  profile          String?
+  availability     Availability @default(AVAILABLE)
+  defaultBasePrice Int?
+  category         String?
+  photoId          String?
+  privateNotes     String?
+  archivedAt       DateTime?    @db.Timestamptz(3)
+  createdAt        DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime     @updatedAt @db.Timestamptz(3)
+
+  enrollments Enrollment[]
+
+  @@index([fullName])
+}
+
+model Auction {
+  id          String        @id @default(uuid(7))
+  name        String
+  season      String?
+  description String?
+  eventDate   DateTime?     @db.Timestamptz(3)
+  timezone    String        @default("Asia/Kolkata")
+  companyName String?
+  companyLogoId String?
+  sponsorText String?
+  theme       Json
+  status      AuctionStatus @default(DRAFT)
+  version     Int           @default(0)
+  rostersVersion Int        @default(0)
+  currentRound   Int        @default(0)
+
+  // Financial / bidding rules (integer auction points).
+  currencyMode       CurrencyMode  @default(POINTS)
+  inrPerPoint        Int           @default(1000)
+  defaultBasePrice   Int           @default(100)
+  defaultTeamBudget  Int           @default(10000)
+  incrementMode      IncrementMode @default(FIXED)
+  fixedIncrement     Int           @default(50)
+  incrementBands     Json          @default("[]")
+  playerTimerSec     Int           @default(30)
+  antiSnipeEnabled   Boolean       @default(true)
+  antiSnipeWindowSec Int           @default(5)
+  antiSnipeResetSec  Int           @default(10)
+  resultDisplaySec   Int           @default(8)
+  advanceMode        AdvanceMode   @default(MANUAL)
+  minSquadSize       Int           @default(6)
+  maxSquadSize       Int           @default(10)
+  reserveForMinSquad Boolean       @default(false)
+  shuffleOrder       Boolean       @default(false)
+  roleTargets        Json          @default("{}")
+
+  // Display / audio (cosmetic) settings.
+  display Json
+  audio   Json
+
+  // Audience access.
+  audiencePinHash String?
+
+  // Live state.
+  activeAppearanceId     String?   @unique
+  onDeckAppearanceId     String?
+  lastResultAppearanceId String?
+  resultUntil            DateTime? @db.Timestamptz(3)
+  musicPlaying           Boolean   @default(false)
+  musicChangedAt         DateTime? @db.Timestamptz(3)
+  pausedAt               DateTime? @db.Timestamptz(3)
+  pauseReason            String?
+  recoveryRequired       Boolean   @default(false)
+  recoveryReason         String?
+  recoveryAt             DateTime? @db.Timestamptz(3)
+  startedAt              DateTime? @db.Timestamptz(3)
+  completedAt            DateTime? @db.Timestamptz(3)
+  archivedAt             DateTime? @db.Timestamptz(3)
+  duplicatedFromId       String?
+  createdById            String?
+  createdAt              DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime  @updatedAt @db.Timestamptz(3)
+
+  teams         Team[]
+  enrollments   Enrollment[]
+  rounds        Round[]
+  appearances   Appearance[]
+  audienceLinks AudienceLink[]
+  audioSlots    AudioSlotConfig[]
+}
+
+model TeamTemplate {
+  id             String    @id @default(uuid(7))
+  name           String    @unique
+  shortName      String
+  primaryColor   String
+  secondaryColor String
+  logoId         String?
+  defaultBudget  Int?
+  archivedAt     DateTime? @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
+}
+
+model Team {
+  id             String    @id @default(uuid(7))
+  auctionId      String
+  auction        Auction   @relation(fields: [auctionId], references: [id])
+  name           String
+  shortName      String
+  primaryColor   String
+  secondaryColor String
+  logoId         String?
+  captainUserId  String?
+  captain        User?     @relation(fields: [captainUserId], references: [id])
+  initialBudget  Int       @default(0) // sum of ALLOCATION ledger entries
+  budgetTotal    Int       @default(0) // sum of ALLOCATION + ADJUSTMENT ledger entries
+  spent          Int       @default(0) // sum of PURCHASE - REVERSAL ledger entries
+  squadCount     Int       @default(0) // active roster entries
+  minSquadSize   Int?
+  maxSquadSize   Int?
+  sortOrder      Int       @default(0)
+  archivedAt     DateTime? @db.Timestamptz(3)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@unique([auctionId, name])
+  @@unique([auctionId, captainUserId])
+  @@index([auctionId])
+}
+
+model Enrollment {
+  id                String           @id @default(uuid(7))
+  auctionId         String
+  auction           Auction          @relation(fields: [auctionId], references: [id])
+  playerId          String
+  player            Player           @relation(fields: [playerId], references: [id])
+  status            EnrollmentStatus @default(PENDING)
+  basePriceOverride Int?
+  category          String?
+  createdAt         DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime         @updatedAt @db.Timestamptz(3)
+
+  appearances Appearance[]
+
+  @@unique([auctionId, playerId])
+  @@index([auctionId, status])
+}
+
+model Round {
+  id        String   @id @default(uuid(7))
+  auctionId String
+  auction   Auction  @relation(fields: [auctionId], references: [id])
+  number    Int
+  name      String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  appearances Appearance[]
+
+  @@unique([auctionId, number])
+}
+
+model Appearance {
+  id            String           @id @default(uuid(7))
+  auctionId     String
+  auction       Auction          @relation(fields: [auctionId], references: [id])
+  roundId       String
+  round         Round            @relation(fields: [roundId], references: [id])
+  enrollmentId  String
+  enrollment    Enrollment       @relation(fields: [enrollmentId], references: [id])
+  playerId      String
+  status        AppearanceStatus @default(QUEUED)
+  queuePosition Int
+  basePrice     Int
+
+  // Snapshot of player details shown for this appearance. Frozen once bidding starts.
+  playerName   String
+  playerRole   PlayerRole
+  department   String?
+  photoId      String?
+  battingStyle String?
+  bowlingStyle String?
+  profile      String?
+  category     String?
+
+  // Live lot state.
+  version         Int       @default(0)
+  startedAt       DateTime? @db.Timestamptz(3)
+  deadlineAt      DateTime? @db.Timestamptz(3)
+  remainingMs     Int?
+  deadlineVersion Int       @default(0)
+  highestAmount   Int?
+  leadingTeamId   String?
+  leadingBidId    String?
+  bidCount        Int       @default(0)
+  settledAt       DateTime? @db.Timestamptz(3)
+  settleReason    String?
+  cancelReason    String?
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
+
+  bids Bid[]
+
+  @@index([auctionId, status, queuePosition])
+  @@index([enrollmentId])
+}
+
+model Bid {
+  id             String     @id @default(uuid(7))
+  auctionId      String
+  appearanceId   String
+  appearance     Appearance @relation(fields: [appearanceId], references: [id])
+  teamId         String
+  userId         String
+  user           User       @relation(fields: [userId], references: [id])
+  amount         Int
+  sequence       Int
+  idempotencyKey String
+  createdAt      DateTime   @db.Timestamptz(3)
+
+  @@unique([appearanceId, sequence])
+  @@unique([appearanceId, amount])
+  @@index([auctionId, createdAt])
+}
+
+model Sale {
+  id           String    @id @default(uuid(7))
+  auctionId    String
+  appearanceId String    @unique
+  bidId        String    @unique
+  playerId     String
+  teamId       String
+  amount       Int
+  playerName   String
+  teamName     String
+  createdAt    DateTime  @db.Timestamptz(3)
+  reversedAt   DateTime? @db.Timestamptz(3)
+
+  @@index([auctionId, teamId])
+}
+
+model RosterEntry {
+  id            String    @id @default(uuid(7))
+  auctionId     String
+  teamId        String
+  playerId      String
+  saleId        String    @unique
+  acquiredAt    DateTime  @db.Timestamptz(3)
+  releasedAt    DateTime? @db.Timestamptz(3)
+  releaseReason String?
+
+  @@index([auctionId, teamId])
+}
+
+model LedgerEntry {
+  id           String     @id @default(uuid(7))
+  auctionId    String
+  teamId       String
+  type         LedgerType
+  amount       Int // signed: +allocation/+adjustment/+reversal, -purchase
+  balanceAfter Int
+  saleId       String?
+  correctionId String?
+  reason       String?
+  createdById  String?
+  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
+
+  @@index([auctionId, teamId, createdAt])
+}
+
+model Correction {
+  id              String   @id @default(uuid(7))
+  auctionId       String
+  saleId          String   @unique
+  reason          String
+  requeued        Boolean  @default(false)
+  newAppearanceId String?
+  createdById     String
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([auctionId])
+}
+
+model IdempotencyRecord {
+  id          String   @id @default(uuid(7))
+  actorKey    String
+  key         String
+  action      String
+  requestHash String
+  response    Json
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([actorKey, key])
+  @@index([createdAt])
+}
+
+/// Durable transactional outbox. One row per committed auction version.
+model AuctionEvent {
+  id          Int       @id @default(autoincrement())
+  auctionId   String
+  version     Int
+  type        String
+  data        Json
+  actorUserId String?
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  publishedAt DateTime? @db.Timestamptz(3)
+
+  @@unique([auctionId, version])
+  @@index([publishedAt, id])
+}
+
+model Job {
+  id           String    @id @default(uuid(7))
+  type         String
+  auctionId    String?
+  appearanceId String?
+  dedupeKey    String    @unique
+  payload      Json
+  runAt        DateTime  @db.Timestamptz(3)
+  status       JobStatus @default(PENDING)
+  attempts     Int       @default(0)
+  maxAttempts  Int       @default(5)
+  lastError    String?
+  result       String?
+  lockedBy     String?
+  lockedAt     DateTime? @db.Timestamptz(3)
+  finishedAt   DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([status, runAt])
+}
+
+model ServiceInstance {
+  id         String        @id
+  service    String
+  status     ServiceStatus
+  hostname   String
+  pid        Int
+  appVersion String
+  startedAt  DateTime      @db.Timestamptz(3)
+  lastBeatAt DateTime      @db.Timestamptz(3)
+  stoppedAt  DateTime?     @db.Timestamptz(3)
+
+  @@index([service, status])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid(7))
+  actorUserId String?
+  actorLabel  String
+  action      String
+  auctionId   String?
+  entityType  String?
+  entityId    String?
+  reason      String?
+  before      Json?
+  after       Json?
+  ip          String?
+  requestId   String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([auctionId, createdAt])
+  @@index([createdAt])
+}
+
+model AudienceLink {
+  id             String    @id @default(uuid(7))
+  auctionId      String
+  auction        Auction   @relation(fields: [auctionId], references: [id])
+  tokenHash      String    @unique
+  tokenEncrypted String // AES-256-GCM with APP_ENCRYPTION_KEY so admins can re-copy the link
+  tokenHint      String
+  createdById    String?
+  createdAt      DateTime  @default(now()) @db.Timestamptz(3)
+  revokedAt      DateTime? @db.Timestamptz(3)
+
+  @@index([auctionId])
+}
+
+model AudienceSession {
+  id         String   @id // SHA-256 of the cookie token
+  auctionId  String
+  linkId     String
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  lastSeenAt DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt  DateTime @db.Timestamptz(3)
+
+  @@index([linkId])
+}
+
+model AudioSlotConfig {
+  id        String    @id @default(uuid(7))
+  auctionId String
+  auction   Auction   @relation(fields: [auctionId], references: [id])
+  slot      AudioSlot
+  assetId   String?
+  enabled   Boolean   @default(true)
+  volume    Int       @default(80)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@unique([auctionId, slot])
+}
+
+model ImportBatch {
+  id          String       @id @default(uuid(7))
+  createdById String
+  fileName    String
+  status      ImportStatus @default(PREVIEW)
+  rows        Json
+  errors      Json
+  summary     Json
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+  committedAt DateTime?    @db.Timestamptz(3)
+}
