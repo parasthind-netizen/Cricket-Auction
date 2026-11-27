@@ -1,0 +1,11 @@
+Techsara Auction Arena — built-in audio
+
+All files in this folder are ORIGINAL audio synthesised by scripts/generate-audio.ts
+(oscillators, filtered noise and envelopes). They contain no samples, recordings or
+melodies from any third-party work, and no IPL or broadcaster audio.
+
+Licence: may be used, modified and redistributed by the deploying organisation
+without restriction. Attribution: "Techsara Auction Arena built-in sounds".
+
+To use an official theme song, upload a track your organisation is licensed to use
+in the admin Sound Studio. Do not bundle commercial recordings in this repository.

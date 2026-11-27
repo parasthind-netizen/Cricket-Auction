@@ -1,0 +1,166 @@
+/**
+ * Browser acceptance flow (spec §15): one admin, two captains (one on a mobile
+ * viewport) and one audience/projector context (1920×1080). Start a player,
+ * bid from both captains, observe the public update, pause/resume, let the
+ * timer settle, verify roster and budget, export the result.
+ * Also checks sound unlock + accepted-bid/SOLD effects and that a rejected bid
+ * never triggers a success sound.
+ */
+import fs from 'node:fs';
+import { expect, test, type Browser, type Page } from '@playwright/test';
+
+const ADMIN = { username: 'admin', password: 'DemoAdmin2026' };
+const CAPTAIN_PASSWORD = 'DemoCaptain2026';
+
+async function login(page: Page, username: string, password: string) {
+  await page.goto('/login');
+  await page.getByLabel('Username').fill(username);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+}
+
+async function csrf(page: Page): Promise<string> {
+  const me = await page.request.get('/api/auth/me');
+  return (await me.json()).csrfToken;
+}
+
+async function apiCall<T = any>(page: Page, method: 'POST' | 'PUT' | 'PATCH', url: string, data: unknown): Promise<T> {
+  const token = await csrf(page);
+  const res = await page.request.fetch(url, { method, data, headers: { 'x-csrf-token': token, origin: new URL(page.url()).origin } });
+  const body = await res.json();
+  if (!res.ok()) throw new Error(`${method} ${url} -> ${res.status()} ${JSON.stringify(body)}`);
+  return body;
+}
+
+async function newContextPage(browser: Browser, opts: Parameters<Browser['newContext']>[0] = {}) {
+  const ctx = await browser.newContext(opts);
+  return ctx.newPage();
+}
+
+const audioLog = (page: Page) => page.evaluate(() => ((window as unknown as { __tsaAudioLog?: Array<{ slot: string }> }).__tsaAudioLog ?? []).map((e) => e.slot));
+
+test('full live auction flow across admin, captains and projector', async ({ browser }) => {
+  // ---------- Setup a fresh event through the admin API ----------
+  const admin = await newContextPage(browser, { viewport: { width: 1440, height: 900 }, acceptDownloads: true });
+  await login(admin, ADMIN.username, ADMIN.password);
+  const stamp = Date.now().toString().slice(-6);
+  const auction = await apiCall(admin, 'POST', '/api/admin/auctions', { name: `E2E Auction ${stamp}` });
+  await apiCall(admin, 'PUT', `/api/admin/auctions/${auction.id}/settings/rules`, { playerTimerSec: 10, antiSnipeWindowSec: 3, antiSnipeResetSec: 6 });
+  const captains = await (await admin.request.get('/api/admin/users?role=CAPTAIN')).json();
+  const cap1 = captains.find((c: { username: string }) => c.username === 'captain1');
+  const cap2 = captains.find((c: { username: string }) => c.username === 'captain2');
+  await apiCall(admin, 'POST', `/api/admin/auctions/${auction.id}/teams`, { name: 'Alpha Arrows', shortName: 'AA', primaryColor: '#1d4ed8', secondaryColor: '#fde68a', initialBudget: 10000, captainUserId: cap1.id });
+  await apiCall(admin, 'POST', `/api/admin/auctions/${auction.id}/teams`, { name: 'Bravo Bolts', shortName: 'BB', primaryColor: '#dc2626', secondaryColor: '#fecaca', initialBudget: 10000, captainUserId: cap2.id });
+  const players = await (await admin.request.get('/api/admin/players?pageSize=3&q=Aditi')).json();
+  await apiCall(admin, 'POST', `/api/admin/auctions/${auction.id}/enrollments`, { playerIds: players.items.map((p: { id: string }) => p.id) });
+  await apiCall(admin, 'POST', `/api/admin/auctions/${auction.id}/activate`, {});
+  const link = await (await admin.request.get(`/api/admin/auctions/${auction.id}/audience-link`)).json();
+  expect(link.url).toContain('/live/');
+
+  // ---------- Admin opens Live Control for this event ----------
+  await admin.goto('/admin/live');
+  await admin.locator('#auction-picker').selectOption(auction.id);
+  await expect(admin.getByRole('heading', { name: 'Live Control' })).toBeVisible();
+  await expect(admin.getByText('Live', { exact: true }).first()).toBeVisible();
+
+  // ---------- Projector (1920×1080) with sound enabled ----------
+  const projector = await newContextPage(browser, { viewport: { width: 1920, height: 1080 } });
+  await projector.goto(`${new URL(link.url).pathname}?projector=1`);
+  await expect(projector.getByText(`E2E Auction ${stamp}`)).toBeVisible();
+  await projector.getByRole('button', { name: 'Click to enable sound' }).click();
+  await expect(projector.getByRole('button', { name: /enable sound/i })).toHaveCount(0);
+  await expect(projector.getByRole('button', { name: /mute/i }).first()).toBeVisible();
+
+  // ---------- Captains: one desktop, one mobile ----------
+  const c1 = await newContextPage(browser, { viewport: { width: 1280, height: 800 } });
+  await login(c1, 'captain1', CAPTAIN_PASSWORD);
+  await c1.getByRole('link', { name: new RegExp(`E2E Auction ${stamp}`) }).click();
+  const c2 = await newContextPage(browser, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  await login(c2, 'captain2', CAPTAIN_PASSWORD);
+  await c2.getByRole('link', { name: new RegExp(`E2E Auction ${stamp}`) }).click();
+  await expect(c1.getByText('Alpha Arrows').first()).toBeVisible();
+  await expect(c2.getByText('Bravo Bolts').first()).toBeVisible();
+
+  // ---------- Start event, put first player on deck, start bidding ----------
+  await admin.getByRole('button', { name: 'Start event' }).click();
+  await admin.getByRole('alertdialog').getByRole('button', { name: 'Start event' }).click();
+  await admin.getByRole('button', { name: /^Put .* on deck$/ }).click();
+  await expect(projector.getByText('Up next')).toBeVisible();
+  await admin.getByRole('button', { name: 'Start bidding' }).click();
+
+  // ---------- Bids from both captains ----------
+  const bid1 = c1.getByTestId('bid-button');
+  await expect(bid1).toHaveText(/Bid 100 pts/);
+  await expect(bid1).toBeEnabled();
+  await bid1.click();
+  await expect(projector.getByText('Alpha Arrows').first()).toBeVisible();
+  await expect(c1.getByText('You are the highest bidder')).toBeVisible();
+  await expect(c1.getByTestId('bid-button')).toBeDisabled();
+
+  const bid2 = c2.getByTestId('bid-button');
+  await expect(bid2).toHaveText(/Bid 150 pts/);
+  await bid2.click();
+  await expect(projector.locator('[aria-live="polite"]', { hasText: '150 pts' }).first()).toBeVisible();
+  await expect(projector.getByText('Bravo Bolts').first()).toBeVisible();
+  await expect.poll(async () => (await audioLog(projector)).filter((s) => s === 'BID').length).toBe(2);
+
+  // A stale/forged bid is rejected by the server and produces no sound.
+  const beforeReject = await audioLog(projector);
+  const lotId = (await (await admin.request.get(`/api/admin/auctions/${auction.id}/snapshot`)).json()).lot.appearanceId;
+  const token = await csrf(c1);
+  const rejected = await c1.request.post(`/api/captain/auctions/${auction.id}/bids`, {
+    data: { idempotencyKey: `stale${stamp}xx`, command: { type: 'BID', appearanceId: lotId, amount: 100, expectedLotVersion: 0 } },
+    headers: { 'x-csrf-token': token, origin: new URL(c1.url()).origin },
+  });
+  expect(rejected.status()).toBe(409);
+  await projector.waitForTimeout(800);
+  expect(await audioLog(projector)).toEqual(beforeReject);
+
+  // ---------- Pause / resume ----------
+  await admin.getByRole('button', { name: 'Pause' }).click();
+  await expect(projector.getByRole('heading', { name: 'Auction paused' })).toBeVisible();
+  await expect(c1.getByText('Auction is paused')).toBeVisible();
+  await expect(c1.getByTestId('bid-button')).toBeDisabled();
+  await c2.screenshot({ path: test.info().outputPath('captain-mobile-paused.png') });
+  await admin.getByRole('button', { name: 'Resume' }).click();
+  await expect(projector.getByRole('heading', { name: 'Auction paused' })).toHaveCount(0);
+  await projector.screenshot({ path: test.info().outputPath('projector-live-1920.png') });
+
+  // ---------- Let the timer settle (worker) ----------
+  await expect(projector.getByText('Sold!')).toBeVisible({ timeout: 45_000 });
+  await projector.screenshot({ path: test.info().outputPath('projector-sold-1920.png') });
+  await expect.poll(async () => (await audioLog(projector)).includes('SOLD')).toBe(true);
+  await expect(c2.getByText('Sold!')).toBeVisible();
+
+  // ---------- Winning roster and budget ----------
+  await expect(c2.getByText('9,850 pts').first()).toBeVisible();
+  await c2.getByRole('tab', { name: 'My Squad' }).click();
+  const soldName = (await (await admin.request.get(`/api/admin/auctions/${auction.id}/reports/final-squads?format=json`)).json()).rows[0].player as string;
+  await expect(c2.getByText(soldName).first()).toBeVisible();
+  await c2.screenshot({ path: test.info().outputPath('captain-mobile-squad.png') });
+  const budget = await (await admin.request.get(`/api/admin/auctions/${auction.id}/reports/budget-summary?format=json`)).json();
+  expect(budget.allReconcile).toBe(true);
+  expect(budget.rows.find((r: { team: string }) => r.team === 'Bravo Bolts').remaining).toBe(9850);
+
+  // ---------- Export the result from the Reports page ----------
+  await admin.goto('/admin/reports');
+  const [download] = await Promise.all([admin.waitForEvent('download'), admin.getByRole('button', { name: 'CSV' }).click()]);
+  const file = await download.path();
+  const csv = fs.readFileSync(file, 'utf8');
+  expect(csv).toContain(soldName);
+  expect(csv).toContain('Bravo Bolts');
+  expect(csv).toContain('150');
+});
+
+test('captain cannot open admin pages; audience link without session is refused', async ({ browser }) => {
+  const cap = await newContextPage(browser);
+  await login(cap, 'captain3', CAPTAIN_PASSWORD);
+  await cap.goto('/admin/live');
+  await expect(cap).toHaveURL(/\/captain/);
+  const res = await cap.request.get('/api/admin/auctions');
+  expect(res.status()).toBe(403);
+  const anon = await newContextPage(browser);
+  await anon.goto('/live/not-a-real-token-value-123456');
+  await expect(anon.getByText('Link not available')).toBeVisible();
+});

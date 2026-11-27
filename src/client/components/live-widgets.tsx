@@ -1,0 +1,274 @@
+import clsx from 'clsx';
+import { useEffect, useRef, useState } from 'react';
+import { Pause, Volume2, VolumeX, Wifi, WifiOff, Loader2, Square } from 'lucide-react';
+import { formatCountdown, formatPoints, initials } from '@shared/format';
+import type { CurrencyMode, LiveSnapshot, LotResult, PlayerRole, PublicLot, PublicTeam } from '@shared/types';
+import { ROLE_LABELS } from '@shared/types';
+import { audio, useAudioState } from '../lib/audio';
+import type { ConnState } from '../lib/live';
+import { Button } from './ui';
+
+export function Money({ value, mode, rate, className }: { value: number | null | undefined; mode?: CurrencyMode; rate?: number; className?: string }) {
+  return <span className={clsx('tabular', className)}>{formatPoints(value ?? null, mode, rate)}</span>;
+}
+
+export function moneyOf(s: LiveSnapshot | null) {
+  return (v: number | null | undefined) => formatPoints(v ?? null, s?.auction.currencyMode, s?.auction.inrPerPoint);
+}
+
+const ROLE_COLORS: Record<PlayerRole, string> = {
+  BATSMAN: 'from-sky-500 to-blue-700',
+  BOWLER: 'from-rose-500 to-red-700',
+  ALL_ROUNDER: 'from-emerald-500 to-teal-700',
+  WICKETKEEPER: 'from-amber-400 to-orange-600',
+};
+
+export function Avatar({ name, photoUrl, role, size = 48, className }: { name: string; photoUrl?: string | null; role?: PlayerRole; size?: number; className?: string }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [photoUrl]);
+  const style = { width: size, height: size, fontSize: Math.max(12, size * 0.36) };
+  if (photoUrl && !failed) {
+    return <img src={photoUrl} alt="" width={size} height={size} onError={() => setFailed(true)} className={clsx('shrink-0 rounded-full object-cover ring-2 ring-white/20', className)} style={style} />;
+  }
+  return (
+    <div className={clsx('flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br font-black text-white ring-2 ring-white/20', ROLE_COLORS[role ?? 'ALL_ROUNDER'], className)} style={style} aria-hidden>
+      {initials(name)}
+    </div>
+  );
+}
+
+export function TeamChip({ team, size = 'md', className }: { team: Pick<PublicTeam, 'name' | 'shortName' | 'primaryColor' | 'secondaryColor' | 'logoUrl'> | undefined | null; size?: 'sm' | 'md' | 'lg'; className?: string }) {
+  if (!team) return <span className="text-slate-400">—</span>;
+  const dim = size === 'lg' ? 'size-14 text-lg' : size === 'sm' ? 'size-6 text-[10px]' : 'size-9 text-xs';
+  return (
+    <span className={clsx('inline-flex min-w-0 items-center gap-2', className)}>
+      {team.logoUrl ? (
+        <img src={team.logoUrl} alt="" className={clsx('shrink-0 rounded-lg object-contain', dim)} style={{ background: team.primaryColor }} />
+      ) : (
+        <span className={clsx('flex shrink-0 items-center justify-center rounded-lg font-black', dim)} style={{ background: team.primaryColor, color: team.secondaryColor }} aria-hidden>
+          {team.shortName}
+        </span>
+      )}
+      <span className={clsx('truncate font-bold', size === 'lg' ? 'text-2xl' : size === 'sm' ? 'text-xs' : 'text-sm')}>{team.name}</span>
+    </span>
+  );
+}
+
+export function ConnectionPill({ conn, synced }: { conn: ConnState; synced: boolean }) {
+  const map: Record<ConnState, { label: string; cls: string; icon: React.ReactNode }> = {
+    live: { label: synced ? 'Live' : 'Syncing', cls: 'bg-emerald-500/15 text-emerald-300 ring-emerald-400/40', icon: <Wifi className="size-3.5" /> },
+    connecting: { label: 'Connecting', cls: 'bg-sky-500/15 text-sky-300 ring-sky-400/40', icon: <Loader2 className="size-3.5 animate-spin" /> },
+    reconnecting: { label: 'Reconnecting', cls: 'bg-amber-500/15 text-amber-300 ring-amber-400/40', icon: <Loader2 className="size-3.5 animate-spin" /> },
+    offline: { label: 'Offline', cls: 'bg-rose-500/15 text-rose-300 ring-rose-400/40', icon: <WifiOff className="size-3.5" /> },
+    error: { label: 'Disconnected', cls: 'bg-rose-500/15 text-rose-300 ring-rose-400/40', icon: <WifiOff className="size-3.5" /> },
+    revoked: { label: 'Access revoked', cls: 'bg-rose-500/15 text-rose-300 ring-rose-400/40', icon: <WifiOff className="size-3.5" /> },
+  };
+  const m = map[conn];
+  return (
+    <span role="status" aria-live="polite" className={clsx('inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-inset', m.cls)}>
+      {m.icon}
+      {m.label}
+    </span>
+  );
+}
+
+/** Countdown ring. Plays the final-five-seconds tick only while LIVE on a sound-enabled device. */
+export function Countdown({ remainingMs, total, status, size = 160, tick = true }: { remainingMs: number | null; total: number; status: string | undefined; size?: number; tick?: boolean }) {
+  const secs = remainingMs === null ? null : Math.ceil(remainingMs / 1000);
+  const last = useRef<number | null>(null);
+  useEffect(() => {
+    if (!tick || status !== 'LIVE' || secs === null) {
+      last.current = null;
+      return;
+    }
+    if (secs <= 5 && secs >= 1 && last.current !== secs) audio.play('TICK');
+    last.current = secs;
+  }, [secs, status, tick]);
+  const pct = remainingMs === null ? 0 : Math.max(0, Math.min(1, remainingMs / (total * 1000)));
+  const urgent = status === 'LIVE' && secs !== null && secs <= 5;
+  const r = 44;
+  const c = 2 * Math.PI * r;
+  return (
+    <div className="relative" style={{ width: size, height: size }} role="timer" aria-label={status === 'PAUSED' ? 'Paused' : `${secs ?? 0} seconds remaining`}>
+      <svg viewBox="0 0 100 100" className="size-full -rotate-90">
+        <circle cx="50" cy="50" r={r} stroke="rgb(255 255 255 / 0.1)" strokeWidth="8" fill="none" />
+        <circle
+          cx="50"
+          cy="50"
+          r={r}
+          stroke={status === 'PAUSED' ? '#f59e0b' : urgent ? '#f43f5e' : '#10b981'}
+          strokeWidth="8"
+          strokeLinecap="round"
+          fill="none"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - pct)}
+          style={{ transition: 'stroke-dashoffset 0.15s linear' }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        {status === 'PAUSED' ? (
+          <>
+            <Pause className="text-amber-300" style={{ width: size * 0.22, height: size * 0.22 }} />
+            <span className="tabular font-black text-amber-200" style={{ fontSize: size * 0.16 }}>
+              {formatCountdown(remainingMs)}
+            </span>
+          </>
+        ) : (
+          <span className={clsx('tabular display font-black', urgent ? 'text-rose-300' : 'text-white')} style={{ fontSize: size * 0.36 }}>
+            {formatCountdown(remainingMs)}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function RoleBadge({ role }: { role: PlayerRole }) {
+  return <span className={clsx('inline-flex rounded-full bg-gradient-to-r px-3 py-1 text-xs font-black uppercase tracking-wider text-white', ROLE_COLORS[role])}>{ROLE_LABELS[role]}</span>;
+}
+
+export function PlayerCard({ lot, money, large }: { lot: Pick<PublicLot, 'playerName' | 'role' | 'department' | 'photoUrl' | 'battingStyle' | 'bowlingStyle' | 'profile' | 'basePrice' | 'category'>; money: (v: number) => string; large?: boolean }) {
+  return (
+    <div className={clsx('flex items-center gap-5', large && 'flex-col text-center lg:flex-row lg:text-left')}>
+      <Avatar name={lot.playerName} photoUrl={lot.photoUrl} role={lot.role} size={large ? 220 : 96} className={large ? 'ring-4 ring-gold-400/60' : ''} />
+      <div className="min-w-0 space-y-2">
+        <div className="flex flex-wrap items-center gap-2" style={{ justifyContent: large ? 'inherit' : undefined }}>
+          <RoleBadge role={lot.role} />
+          {lot.category && <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold text-gold-300">{lot.category}</span>}
+        </div>
+        <h2 className={clsx('display font-black uppercase leading-none text-white', large ? 'text-5xl xl:text-6xl' : 'text-2xl')}>{lot.playerName}</h2>
+        {lot.department && <p className={clsx('font-semibold text-slate-300', large ? 'text-xl' : 'text-sm')}>{lot.department}</p>}
+        <p className={clsx('text-slate-400', large ? 'text-lg' : 'text-sm')}>{[lot.battingStyle, lot.bowlingStyle].filter(Boolean).join(' · ')}</p>
+        {lot.profile && <p className={clsx('italic text-slate-300', large ? 'text-lg' : 'text-sm')}>“{lot.profile}”</p>}
+        <p className={clsx('font-semibold text-slate-300', large ? 'text-xl' : 'text-sm')}>
+          Base price <span className="tabular font-black text-gold-300">{money(lot.basePrice)}</span>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function TeamBudgetGrid({ snapshot, highlightTeamId, compact }: { snapshot: LiveSnapshot; highlightTeamId?: string | null; compact?: boolean }) {
+  const money = moneyOf(snapshot);
+  return (
+    <div className={clsx('grid gap-2', compact ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-2 md:grid-cols-3 2xl:grid-cols-6')}>
+      {snapshot.teams.map((t) => {
+        const leading = snapshot.lot?.leadingTeamId === t.id;
+        return (
+          <div
+            key={t.id}
+            className={clsx(
+              'rounded-xl border px-3 py-2 transition-colors',
+              leading ? 'border-gold-400/70 bg-gold-400/10' : highlightTeamId === t.id ? 'border-emerald-400/50 bg-emerald-500/10' : 'border-white/10 bg-navy-950/50',
+            )}
+          >
+            <TeamChip team={t} size="sm" />
+            <div className="mt-1.5 flex items-end justify-between gap-2">
+              <div>
+                <div className="text-[10px] uppercase tracking-wide text-slate-400">Remaining</div>
+                <div className="tabular whitespace-nowrap text-base font-extrabold text-white">{t.remaining === null ? '—' : money(t.remaining)}</div>
+              </div>
+              <div className="text-right">
+                <div className="text-[10px] uppercase tracking-wide text-slate-400">Squad</div>
+                <div className="tabular text-base font-extrabold text-white">
+                  {t.squadCount}/{t.maxSquadSize}
+                </div>
+              </div>
+            </div>
+            {t.maxBid !== null && !compact && <div className="tabular mt-0.5 text-[11px] text-slate-400">Max bid {money(t.maxBid)}</div>}
+            {leading && <div className="mt-1 text-[11px] font-bold uppercase text-gold-300">Leading · {money(t.commitment)} committed</div>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function SalesTicker({ snapshot }: { snapshot: LiveSnapshot }) {
+  const money = moneyOf(snapshot);
+  const teams = new Map(snapshot.teams.map((t) => [t.id, t]));
+  if (!snapshot.recentSales.length) return <div className="px-4 py-2 text-sm text-slate-400">No sales yet — the auction is just getting started.</div>;
+  const items = snapshot.recentSales.map((s, i) => (
+    <span key={i} className="mx-6 inline-flex items-center gap-2 whitespace-nowrap text-sm">
+      <span className="font-bold text-gold-300">SOLD</span>
+      <span className="font-semibold text-white">{s.playerName}</span>
+      <span className="text-slate-400">to</span>
+      <span className="font-semibold" style={{ color: teams.get(s.teamId)?.secondaryColor }}>
+        {teams.get(s.teamId)?.name ?? 'Team'}
+      </span>
+      <span className="tabular font-black text-emerald-300">{money(s.amount)}</span>
+    </span>
+  ));
+  return (
+    <div className="overflow-hidden py-2" aria-label="Recent sales">
+      <div className="ticker-track inline-flex">
+        {items}
+        <span aria-hidden className="inline-flex">
+          {items}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function ResultBanner({ result, snapshot, celebrate }: { result: LotResult; snapshot: LiveSnapshot; celebrate?: boolean }) {
+  const team = snapshot.teams.find((t) => t.id === result.teamId);
+  const money = moneyOf(snapshot);
+  return (
+    <div className={clsx('relative overflow-hidden rounded-3xl border p-8 text-center', result.outcome === 'SOLD' ? 'border-gold-400/60 bg-gradient-to-b from-gold-400/20 to-emerald-600/10' : 'border-white/15 bg-navy-900/80', celebrate && 'animate-pop')}>
+      {celebrate && result.outcome === 'SOLD' && <Confetti colors={[team?.primaryColor ?? '#10b981', team?.secondaryColor ?? '#f5c542', '#ffffff']} />}
+      <div className={clsx('display text-6xl font-black uppercase tracking-tight md:text-8xl', result.outcome === 'SOLD' ? 'text-gold-300' : result.outcome === 'CANCELLED' ? 'text-amber-300' : 'text-slate-300')}>
+        {result.outcome === 'SOLD' ? 'Sold!' : result.outcome === 'CANCELLED' ? 'Lot cancelled' : 'Unsold'}
+      </div>
+      <div className="mt-6 flex flex-col items-center gap-4">
+        <Avatar name={result.playerName} photoUrl={result.photoUrl} role={result.role} size={120} />
+        <div className="display text-3xl font-black uppercase text-white md:text-4xl">{result.playerName}</div>
+        {result.outcome === 'SOLD' && (
+          <div className="flex flex-col items-center gap-3">
+            <TeamChip team={team} size="lg" />
+            <div className="tabular display text-5xl font-black text-emerald-300 md:text-6xl">{money(result.amount)}</div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Confetti({ colors }: { colors: string[] }) {
+  const pieces = Array.from({ length: 48 }, (_, i) => i);
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+      {pieces.map((i) => (
+        <span key={i} className="confetti" style={{ left: `${(i * 37) % 100}%`, background: colors[i % colors.length], animationDelay: `${(i % 12) * 0.08}s`, borderRadius: i % 3 ? 2 : 10 }} />
+      ))}
+    </div>
+  );
+}
+
+/** Per-device sound controls: Enable sound (unlock in gesture), mute, volume, stop all. */
+export function SoundControls({ compact }: { compact?: boolean }) {
+  const s = useAudioState();
+  if (!s.unlocked) {
+    return (
+      <Button variant="gold" size={compact ? 'sm' : 'md'} icon={<Volume2 className="size-4" />} onClick={() => void audio.unlock()} clickSound={false}>
+        {s.blocked ? 'Sound blocked — retry' : compact ? <><span className="sm:hidden">Sound</span><span className="hidden sm:inline">Enable sound</span></> : 'Enable sound'}
+      </Button>
+    );
+  }
+  return (
+    <div className="flex items-center gap-2">
+      <Button variant="ghost" size="sm" aria-pressed={s.muted} aria-label={s.muted ? 'Unmute' : 'Mute'} onClick={() => audio.setMuted(!s.muted)} icon={s.muted ? <VolumeX className="size-4" /> : <Volume2 className="size-4" />}>
+        {compact ? null : s.muted ? 'Muted' : 'Sound on'}
+      </Button>
+      <label className="sr-only" htmlFor={`vol-${s.scope}`}>
+        Volume
+      </label>
+      <input id={`vol-${s.scope}`} type="range" min={0} max={100} value={s.volume} onChange={(e) => audio.setVolume(Number(e.target.value))} className="w-24 accent-emerald-400" />
+      {!compact && (
+        <Button variant="ghost" size="sm" onClick={() => audio.stopAll()} icon={<Square className="size-3.5" />} aria-label="Stop all sounds">
+          Stop
+        </Button>
+      )}
+    </div>
+  );
+}

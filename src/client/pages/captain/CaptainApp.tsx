@@ -1,0 +1,365 @@
+import { useQuery } from '@tanstack/react-query';
+import clsx from 'clsx';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
+import { toast } from 'sonner';
+import { Gavel, LogOut } from 'lucide-react';
+import { BID_BLOCK_MESSAGES, bidEligibility, reservedFunds } from '@shared/rules';
+import type { LiveSnapshot } from '@shared/types';
+import { ROLE_LABELS } from '@shared/types';
+import { api, errorMessage } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
+import { audio } from '../../lib/audio';
+import { playEffect, useAudioSync } from '../../lib/effects';
+import { newKey } from '../../lib/keys';
+import { useCountdown, useLiveAuction, useRosters } from '../../lib/live';
+import { Wordmark } from '../../components/brand';
+import { Avatar, ConnectionPill, Countdown, moneyOf, PlayerCard, ResultBanner, SoundControls, TeamBudgetGrid, TeamChip } from '../../components/live-widgets';
+import { Button, Card, EmptyState, LoadingBlock, StatusBadge, Tabs } from '../../components/ui';
+
+interface CaptainAuction {
+  auctionId: string;
+  auctionName: string;
+  season: string | null;
+  status: string;
+  teamId: string;
+  teamName: string;
+}
+
+export default function CaptainApp() {
+  useEffect(() => audio.setScope('captain'), []);
+  return (
+    <Routes>
+      <Route index element={<CaptainHome />} />
+      <Route path=":auctionId" element={<CaptainLive />} />
+    </Routes>
+  );
+}
+
+function Shell({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
+  const { logout, me } = useAuth();
+  const navigate = useNavigate();
+  return (
+    <div className="stadium min-h-screen">
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-white/10 bg-navy-950/85 px-3 py-2 backdrop-blur">
+        <Link to="/captain" aria-label="My auctions">
+          <Wordmark compact iconOnlyOnMobile />
+        </Link>
+        <div className="flex items-center gap-1.5">
+          {right}
+          <span className="hidden sm:block">
+            <Button size="sm" variant="ghost" onClick={() => navigate('/change-password')}>
+              Password
+            </Button>
+          </span>
+          <Button size="sm" variant="ghost" aria-label={`Sign out ${me?.user.displayName ?? ''}`} icon={<LogOut className="size-4" />} onClick={() => void logout().then(() => navigate('/login'))} />
+        </div>
+      </header>
+      <main className="mx-auto max-w-5xl px-3 py-4">{children}</main>
+    </div>
+  );
+}
+
+function CaptainHome() {
+  const q = useQuery({ queryKey: ['captain-auctions'], queryFn: () => api.get<CaptainAuction[]>('/api/captain/auctions') });
+  if (q.isLoading) return <Shell><LoadingBlock /></Shell>;
+  const list = q.data ?? [];
+  const active = list.filter((a) => ['READY', 'LIVE', 'PAUSED'].includes(a.status));
+  if (active.length === 1) return <Navigate to={`/captain/${active[0]!.auctionId}`} replace />;
+  return (
+    <Shell>
+      <h1 className="mb-4 text-2xl font-extrabold text-white">My auctions</h1>
+      {!list.length ? (
+        <Card><EmptyState title="You are not assigned to a team yet">Ask the HR administrator to assign you as a captain.</EmptyState></Card>
+      ) : (
+        <div className="space-y-3">
+          {list.map((a) => (
+            <Link key={a.auctionId} to={`/captain/${a.auctionId}`} className="block rounded-2xl border border-white/10 bg-navy-900/80 p-4 hover:border-emerald-400/50">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="font-bold text-white">{a.auctionName}</div>
+                  <div className="text-sm text-slate-400">Captain of {a.teamName}</div>
+                </div>
+                <StatusBadge status={a.status} />
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+    </Shell>
+  );
+}
+
+function CaptainLive() {
+  const { auctionId = '' } = useParams();
+  const [celebrate, setCelebrate] = useState<string | null>(null);
+  const myTeamRef = useRef<string | null>(null);
+  const live = useLiveAuction<LiveSnapshot>(auctionId, 'captain', {
+    onEffect: (e, snap) => {
+      playEffect(e);
+      const money = moneyOf(snap);
+      const mine = myTeamRef.current;
+      if (e.kind === 'BID' && e.data.teamId !== mine && snap.lot && snap.lot.bidCount > 1) {
+        const prev = snap.lot.recentBids[1];
+        if (prev && prev.teamId === mine) toast.warning(`You were outbid — now ${money(Number(e.data.amount))}`);
+      }
+      if (e.kind === 'SOLD') {
+        setCelebrate(String(e.data.appearanceId));
+        const team = snap.teams.find((t) => t.id === e.data.teamId);
+        if (e.data.teamId === mine) toast.success(`${String(e.data.playerName)} joins your squad for ${money(Number(e.data.amount))}!`);
+        else toast(`SOLD: ${String(e.data.playerName)} → ${team?.name ?? 'team'} (${money(Number(e.data.amount))})`);
+      }
+      if (e.kind === 'UNSOLD') toast(`${String(e.data.playerName)} went unsold`);
+    },
+  });
+  myTeamRef.current = live.myTeamId;
+  const s = live.snapshot;
+  useAudioSync(s);
+  const remaining = useCountdown(s?.lot, live.receivedAt, live.rtt);
+  const rosters = useRosters(auctionId, s?.rostersVersion, 'captain');
+
+  if (live.conn === 'error' || live.conn === 'revoked') {
+    return (
+      <Shell>
+        <Card>
+          <EmptyState title={live.conn === 'revoked' ? 'Access changed' : 'Cannot join this auction'} action={<Link to="/captain" className="text-emerald-300 hover:underline">Back to my auctions</Link>}>
+            {live.error}
+          </EmptyState>
+        </Card>
+      </Shell>
+    );
+  }
+  if (!s) return <Shell right={<ConnectionPill conn={live.conn} synced={live.synced} />}><LoadingBlock label="Joining the auction…" /></Shell>;
+  const team = s.teams.find((t) => t.id === live.myTeamId) ?? null;
+  const money = moneyOf(s);
+
+  return (
+    <Shell right={<><ConnectionPill conn={live.conn} synced={live.synced} /><SoundControls compact /></>}>
+      {team && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-navy-900/80 px-4 py-3">
+          <TeamChip team={team} />
+          <div className="flex gap-4 text-right">
+            <div>
+              <div className="text-[10px] uppercase tracking-wide text-slate-400">Purse left</div>
+              <div className="tabular text-lg font-extrabold text-emerald-300">{money(team.remaining)}</div>
+            </div>
+            <div>
+              <div className="text-[10px] uppercase tracking-wide text-slate-400">Squad</div>
+              <div className="tabular text-lg font-extrabold text-white">{team.squadCount}/{team.maxSquadSize}</div>
+            </div>
+          </div>
+        </div>
+      )}
+      <Tabs
+        tabs={[
+          { value: 'bid', label: 'Live', content: <BidTab s={s} live={live} remaining={remaining} celebrate={celebrate} /> },
+          { value: 'squad', label: 'My Squad', content: <SquadTab s={s} teamId={live.myTeamId} rosters={rosters} /> },
+          { value: 'teams', label: 'All Teams', content: <TeamsTab s={s} rosters={rosters} myTeamId={live.myTeamId} /> },
+          { value: 'results', label: 'Results', content: <ResultsTab s={s} /> },
+        ]}
+      />
+    </Shell>
+  );
+}
+
+type Live = ReturnType<typeof useLiveAuction<LiveSnapshot>>;
+
+function BidTab({ s, live, remaining, celebrate }: { s: LiveSnapshot; live: Live; remaining: number | null; celebrate: string | null }) {
+  const [inFlight, setInFlight] = useState(false);
+  const money = moneyOf(s);
+  const lot = s.lot;
+  const team = s.teams.find((t) => t.id === live.myTeamId) ?? null;
+  const leader = s.teams.find((t) => t.id === lot?.leadingTeamId);
+  const elig = useMemo(
+    () =>
+      bidEligibility({
+        auctionStatus: s.auction.status,
+        recoveryRequired: s.auction.recoveryRequired,
+        lot: lot ? { status: lot.status, basePrice: lot.basePrice, highestAmount: lot.highestAmount, leadingTeamId: lot.leadingTeamId } : null,
+        team: team && team.budgetTotal !== null && team.spent !== null ? { id: team.id, budgetTotal: team.budgetTotal, spent: team.spent, squadCount: team.squadCount, minSquadSize: team.minSquadSize, maxSquadSize: team.maxSquadSize } : null,
+        bidRules: s.rules,
+        squadRules: s.rules,
+        remainingMs: remaining,
+      }),
+    [s, lot, team, remaining],
+  );
+  const blocked: string | null = live.conn !== 'live' ? BID_BLOCK_MESSAGES.OFFLINE : !live.synced ? BID_BLOCK_MESSAGES.SYNCING : inFlight ? BID_BLOCK_MESSAGES.IN_FLIGHT : elig.ok ? null : BID_BLOCK_MESSAGES[elig.reason];
+  const amount = elig.amount ?? lot?.nextBidAmount ?? null;
+
+  const bid = async () => {
+    if (!lot || !elig.ok || blocked) return;
+    setInFlight(true);
+    const key = newKey(); // one key per intent; reused automatically if the ack is lost
+    try {
+      const r = await live.command({ type: 'BID', appearanceId: lot.appearanceId, amount: elig.amount, expectedLotVersion: lot.lotVersion }, { idempotencyKey: key });
+      if (r.ok) toast.success(`Your bid of ${money(elig.amount)} is the highest`, { duration: 2000 });
+      else toast.error(r.error?.message ?? 'Bid rejected');
+    } catch (e) {
+      toast.error(`${errorMessage(e)} Check the current bid before trying again.`);
+    } finally {
+      setInFlight(false);
+    }
+  };
+
+  if (!lot) {
+    return (
+      <div className="space-y-4">
+        {s.lastResult ? (
+          <ResultBanner result={s.lastResult} snapshot={s} celebrate={celebrate === s.lastResult.appearanceId} />
+        ) : (
+          <Card>
+            <EmptyState title={s.auction.status === 'COMPLETED' ? 'The auction is complete' : s.onDeck ? `Up next: ${s.onDeck.playerName}` : 'Waiting for the next player'}>
+              {s.onDeck ? `${ROLE_LABELS[s.onDeck.role]} · base ${money(s.onDeck.basePrice)}. Bidding opens shortly.` : s.auction.status === 'PAUSED' ? 'The auction is paused.' : 'Stay on this screen — the next player appears here automatically.'}
+            </EmptyState>
+          </Card>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3 pb-28">
+      <Card className="p-4">
+        <PlayerCard lot={lot} money={money} />
+      </Card>
+      <Card className="flex items-center justify-between gap-3 p-4">
+        <div>
+          <div className="text-xs uppercase tracking-wide text-slate-400">{lot.highestAmount !== null ? 'Current bid' : 'Opens at'}</div>
+          <div className="tabular display text-4xl font-black text-gold-300" aria-live="polite">{money(lot.highestAmount ?? lot.basePrice)}</div>
+          <div className="mt-1">{leader ? <TeamChip team={leader} size="sm" /> : <span className="text-sm text-slate-400">No bids yet</span>}</div>
+        </div>
+        <Countdown remainingMs={remaining} total={s.rules.playerTimerSec} status={lot.status} size={108} />
+      </Card>
+      {lot.recentBids.length > 0 && (
+        <Card className="p-3">
+          <h3 className="mb-1 text-xs font-bold uppercase tracking-wide text-slate-400">Recent accepted bids</h3>
+          <ol className="space-y-1 text-sm">
+            {lot.recentBids.slice(0, 5).map((b) => {
+              const t = s.teams.find((x) => x.id === b.teamId);
+              return (
+                <li key={b.sequence} className={clsx('flex items-center justify-between rounded px-2 py-1', b.teamId === live.myTeamId && 'bg-emerald-500/10')}>
+                  <span className="truncate">{t?.name}</span>
+                  <span className="tabular font-bold">{money(b.amount)}</span>
+                </li>
+              );
+            })}
+          </ol>
+        </Card>
+      )}
+      {/* Fixed bid bar: never covered by toasts (toasts are at the top). */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-navy-950/95 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur">
+        <div className="mx-auto max-w-5xl">
+          <Button
+            variant={blocked ? 'secondary' : 'primary'}
+            size="xl"
+            className="w-full"
+            disabled={!!blocked}
+            loading={inFlight}
+            icon={!inFlight ? <Gavel className="size-6" /> : undefined}
+            onClick={bid}
+            aria-describedby="bid-status"
+            data-testid="bid-button"
+          >
+            {amount !== null ? `Bid ${money(amount)}` : 'Bid'}
+          </Button>
+          <p id="bid-status" className="mt-1.5 text-center text-sm text-slate-300" aria-live="polite">
+            {blocked ?? (team ? `Max you can bid now: ${money(elig.maxBid)}` : '')}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SquadTab({ s, teamId, rosters }: { s: LiveSnapshot; teamId: string | null; rosters: ReturnType<typeof useRosters> }) {
+  const money = moneyOf(s);
+  const team = s.teams.find((t) => t.id === teamId);
+  if (!team) return <EmptyState title="No team" />;
+  const players = rosters?.rosters.find((r) => r.teamId === team.id)?.players ?? [];
+  const reserve = team.budgetTotal !== null && team.spent !== null ? reservedFunds({ budgetTotal: team.budgetTotal, spent: team.spent, squadCount: team.squadCount, minSquadSize: team.minSquadSize, maxSquadSize: team.maxSquadSize }, s.rules) : 0;
+  return (
+    <div className="space-y-3">
+      <Card className="grid grid-cols-2 gap-3 p-4 text-sm sm:grid-cols-4">
+        <div><div className="text-xs text-slate-400">Initial purse</div><div className="tabular font-bold">{money(team.initialBudget)}</div></div>
+        <div><div className="text-xs text-slate-400">Adjusted budget</div><div className="tabular font-bold">{money(team.budgetTotal)}</div></div>
+        <div><div className="text-xs text-slate-400">Spent</div><div className="tabular font-bold">{money(team.spent)}</div></div>
+        <div><div className="text-xs text-slate-400">Remaining</div><div className="tabular font-bold text-emerald-300">{money(team.remaining)}</div></div>
+        <div><div className="text-xs text-slate-400">Leading commitment</div><div className="tabular font-bold text-gold-300">{money(team.commitment)}</div></div>
+        <div><div className="text-xs text-slate-400">Max legal next bid</div><div className="tabular font-bold">{money(team.maxBid)}</div></div>
+        <div><div className="text-xs text-slate-400">Squad</div><div className="tabular font-bold">{team.squadCount} (min {team.minSquadSize}, max {team.maxSquadSize})</div></div>
+        {s.rules.reserveForMinSquad && <div><div className="text-xs text-slate-400">Reserved for min squad</div><div className="tabular font-bold">{money(reserve)}</div></div>}
+      </Card>
+      <Card>
+        <ul className="divide-y divide-white/5">
+          {players.map((p, i) => (
+            <li key={i} className="flex items-center gap-3 px-4 py-2.5">
+              <Avatar name={p.name} photoUrl={p.photoUrl} role={p.role} size={40} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-semibold text-white">{p.name}</div>
+                <div className="text-xs text-slate-400">{ROLE_LABELS[p.role]}{p.department ? ` · ${p.department}` : ''}</div>
+              </div>
+              <span className="tabular font-bold text-emerald-300">{money(p.amount)}</span>
+            </li>
+          ))}
+          {!players.length && <li className="px-4 py-6 text-center text-sm text-slate-400">No players yet.</li>}
+        </ul>
+      </Card>
+    </div>
+  );
+}
+
+function TeamsTab({ s, rosters, myTeamId }: { s: LiveSnapshot; rosters: ReturnType<typeof useRosters>; myTeamId: string | null }) {
+  const money = moneyOf(s);
+  return (
+    <div className="space-y-3">
+      <TeamBudgetGrid snapshot={s} highlightTeamId={myTeamId} compact />
+      {s.teams.map((t) => {
+        const players = rosters?.rosters.find((r) => r.teamId === t.id)?.players ?? [];
+        return (
+          <Card key={t.id} className="p-3">
+            <div className="flex items-center justify-between">
+              <TeamChip team={t} size="sm" />
+              <span className="tabular text-xs text-slate-400">{t.squadCount} players · {money(t.remaining)} left</span>
+            </div>
+            {players.length > 0 && (
+              <ul className="mt-2 space-y-0.5 text-sm">
+                {players.map((p, i) => (
+                  <li key={i} className="flex justify-between">
+                    <span className="truncate">{p.name} <span className="text-xs text-slate-500">{ROLE_LABELS[p.role]}</span></span>
+                    <span className="tabular text-slate-300">{money(p.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        );
+      })}
+    </div>
+  );
+}
+
+function ResultsTab({ s }: { s: LiveSnapshot }) {
+  const money = moneyOf(s);
+  return (
+    <Card>
+      <div className="grid grid-cols-3 gap-2 p-4 text-center text-sm">
+        <div><div className="tabular text-2xl font-black text-emerald-300">{s.progress.sold}</div>sold</div>
+        <div><div className="tabular text-2xl font-black text-rose-300">{s.progress.unsold}</div>unsold</div>
+        <div><div className="tabular text-2xl font-black text-white">{s.progress.pending + s.progress.live}</div>to go</div>
+      </div>
+      <ul className="divide-y divide-white/5 border-t border-white/10">
+        {s.recentSales.map((x, i) => {
+          const t = s.teams.find((tt) => tt.id === x.teamId);
+          return (
+            <li key={i} className="flex items-center justify-between px-4 py-2 text-sm">
+              <span className="font-semibold text-white">{x.playerName}</span>
+              <span className="text-slate-300">{t?.name}</span>
+              <span className="tabular font-bold text-emerald-300">{money(x.amount)}</span>
+            </li>
+          );
+        })}
+        {!s.recentSales.length && <li className="px-4 py-6 text-center text-sm text-slate-400">No sales yet.</li>}
+      </ul>
+    </Card>
+  );
+}
