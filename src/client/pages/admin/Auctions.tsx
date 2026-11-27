@@ -454,6 +454,7 @@ function RulesForm({ auction, onSaved }: { auction: AuctionDetail; onSaved: () =
     minSquadSize: auction.minSquadSize,
     maxSquadSize: auction.maxSquadSize,
     reserveForMinSquad: auction.reserveForMinSquad,
+    captainInSquad: auction.captainInSquad,
     shuffleOrder: auction.shuffleOrder,
     roleTargets: auction.roleTargets ?? {},
   }));
@@ -531,6 +532,14 @@ function RulesForm({ auction, onSaved }: { auction: AuctionDetail; onSaved: () =
               onChange={(v) => set('reserveForMinSquad', v)}
               label="Reserve funds for remaining minimum-squad slots"
               description={`Off by default. When on: max bid = remaining − max(0, ${f.minSquadSize} − (squad + 1)) × ${f.defaultBasePrice}. The same formula runs on server and client.`}
+            />
+          </div>
+          <div className="md:col-span-3">
+            <Toggle
+              checked={f.captainInSquad}
+              onChange={(v) => set('captainInSquad', v)}
+              label="Playing captain counts as a squad member"
+              description={f.captainInSquad ? `Each team's captain fills one squad place: with a maximum of ${f.maxSquadSize}, a team can buy ${Math.max(0, f.maxSquadSize - 1)} players. The captain also counts toward the minimum squad and is listed in the roster.` : 'Captains do not play; squads are made only of bought players.'}
             />
           </div>
           <div className="md:col-span-3">

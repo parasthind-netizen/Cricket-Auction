@@ -163,10 +163,10 @@ export function FinalSquads({ snapshot, rosters }: { snapshot: LiveSnapshot; ros
             <ul className="mt-3 space-y-1.5">
               {players.map((p, i) => (
                 <li key={i} className="flex items-center gap-2 text-sm">
-                  <Avatar name={p.name} photoUrl={p.photoUrl} role={p.role} size={26} />
+                  <Avatar name={p.name} photoUrl={p.photoUrl} role={p.role ?? undefined} size={26} className={p.isCaptain ? 'ring-gold-400/70' : ''} />
                   <span className="flex-1 truncate font-semibold">{p.name}</span>
-                  <span className="text-xs text-slate-400">{ROLE_LABELS[p.role]}</span>
-                  <span className="tabular w-20 text-right font-bold text-emerald-300">{money(p.amount)}</span>
+                  {p.isCaptain ? <span className="rounded-full bg-gold-400/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-gold-300">Captain</span> : <span className="text-xs text-slate-400">{p.role ? ROLE_LABELS[p.role] : ''}</span>}
+                  <span className="tabular w-20 text-right font-bold text-emerald-300">{p.isCaptain ? '—' : money(p.amount)}</span>
                 </li>
               ))}
               {!players.length && <li className="text-sm text-slate-500">{snapshot.display.showRosters ? 'No players yet' : 'Squads are not published'}</li>}

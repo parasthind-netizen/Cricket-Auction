@@ -49,6 +49,7 @@ export interface AuctionDetail {
   minSquadSize: number;
   maxSquadSize: number;
   reserveForMinSquad: boolean;
+  captainInSquad: boolean;
   shuffleOrder: boolean;
   roleTargets: Record<string, number>;
   display: Partial<DisplaySettings>;
@@ -96,6 +97,8 @@ export interface TeamRow {
   sortOrder: number;
   remaining: number;
   maxBid: number;
+  squadTotal: number;
+  captainCounted: boolean;
   composition: Record<string, number>;
 }
 

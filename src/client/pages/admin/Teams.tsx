@@ -75,7 +75,7 @@ function TeamsBody({ auctionId }: { auctionId: string }) {
                   <Td className="tabular">{money(t.spent)}</Td>
                   <Td className="tabular font-bold text-emerald-300">{money(t.remaining)}</Td>
                   <Td className="tabular">{money(t.maxBid)}</Td>
-                  <Td className="tabular">{t.squadCount} / {t.maxSquadSize ?? a.maxSquadSize}<div className="text-xs text-slate-400">min {t.minSquadSize ?? a.minSquadSize}</div></Td>
+                  <Td className="tabular">{t.squadTotal} / {t.maxSquadSize ?? a.maxSquadSize}<div className="text-xs text-slate-400">min {t.minSquadSize ?? a.minSquadSize}{t.captainCounted ? ' · incl. captain' : ''}</div></Td>
                   <Td className="text-xs text-slate-300">
                     {(Object.keys(ROLE_LABELS) as PlayerRole[]).map((r) => <span key={r} className="mr-2 whitespace-nowrap">{ROLE_LABELS[r].slice(0, 3)} {t.composition[r] ?? 0}{a.roleTargets?.[r] ? `/${a.roleTargets[r]}` : ''}</span>)}
                   </Td>
@@ -84,8 +84,8 @@ function TeamsBody({ auctionId }: { auctionId: string }) {
                       <Button size="sm" variant="ghost" icon={<Pencil className="size-4" />} onClick={() => setEditing(t)}>Edit</Button>
                       <Button size="sm" variant="ghost" icon={<Coins className="size-4" />} onClick={() => setAdjusting(t)}>Adjust</Button>
                       <Button size="sm" variant="ghost" onClick={() => setLedgerFor(t)}>Ledger</Button>
-                      {['DRAFT', 'READY'].includes(a.status) && (
-                        <ConfirmButton size="sm" buttonVariant="ghost" title={`Remove ${t.name}?`} description="Only possible before the event starts and when the team has no bids or players. The record is archived." confirmLabel="Remove"
+                      {['DRAFT', 'READY', 'PAUSED'].includes(a.status) && (
+                        <ConfirmButton size="sm" buttonVariant="ghost" variant="danger" title={`Remove ${t.name}?`} description="Possible in draft/ready, or while the auction is paused, when the team has no bids and no bought players. Its captain is unassigned. The record is archived, not erased." confirmLabel="Remove"
                           onConfirm={() => api.post(`/api/admin/teams/${t.id}/archive`).then(() => { toast.success('Team removed'); refresh(); }, (e) => toast.error(errorMessage(e)))}>Remove</ConfirmButton>
                       )}
                     </div>

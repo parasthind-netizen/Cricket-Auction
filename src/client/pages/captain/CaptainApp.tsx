@@ -357,12 +357,12 @@ function SquadTab({ s, teamId, rosters }: { s: LiveSnapshot; teamId: string | nu
         <ul className="divide-y divide-white/5">
           {players.map((p, i) => (
             <li key={i} className="flex items-center gap-3 px-4 py-2.5">
-              <Avatar name={p.name} photoUrl={p.photoUrl} role={p.role} size={40} />
+              <Avatar name={p.name} photoUrl={p.photoUrl} role={p.role ?? undefined} size={40} className={p.isCaptain ? 'ring-gold-400/70' : ''} />
               <div className="min-w-0 flex-1">
                 <div className="truncate font-semibold text-white">{p.name}</div>
-                <div className="text-xs text-slate-400">{ROLE_LABELS[p.role]}{p.department ? ` · ${p.department}` : ''}</div>
+                <div className="text-xs text-slate-400">{p.isCaptain ? 'Playing captain · counts as one squad member' : `${p.role ? ROLE_LABELS[p.role] : ''}${p.department ? ` · ${p.department}` : ''}`}</div>
               </div>
-              <span className="tabular font-bold text-emerald-300">{money(p.amount)}</span>
+              {p.isCaptain ? <span className="rounded-full bg-gold-400/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-gold-300">Captain</span> : <span className="tabular font-bold text-emerald-300">{money(p.amount)}</span>}
             </li>
           ))}
           {!players.length && <li className="px-4 py-6 text-center text-sm text-slate-400">No players yet.</li>}
@@ -389,8 +389,8 @@ function TeamsTab({ s, rosters, myTeamId }: { s: LiveSnapshot; rosters: ReturnTy
               <ul className="mt-2 space-y-0.5 text-sm">
                 {players.map((p, i) => (
                   <li key={i} className="flex justify-between">
-                    <span className="truncate">{p.name} <span className="text-xs text-slate-500">{ROLE_LABELS[p.role]}</span></span>
-                    <span className="tabular text-slate-300">{money(p.amount)}</span>
+                    <span className="truncate">{p.name} <span className="text-xs text-slate-500">{p.isCaptain ? 'Captain' : p.role ? ROLE_LABELS[p.role] : ''}</span></span>
+                    <span className="tabular text-slate-300">{p.isCaptain ? '—' : money(p.amount)}</span>
                   </li>
                 ))}
               </ul>

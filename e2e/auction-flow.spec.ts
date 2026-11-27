@@ -139,7 +139,7 @@ test('full live auction flow across admin, captains and projector', async ({ bro
   // ---------- Winning roster and budget ----------
   await expect(c2.getByText('9,850 pts').first()).toBeVisible();
   await c2.getByRole('tab', { name: 'My Squad' }).click();
-  const soldName = (await (await admin.request.get(`/api/admin/auctions/${auction.id}/reports/final-squads?format=json`)).json()).rows[0].player as string;
+  const soldName = (await (await admin.request.get(`/api/admin/auctions/${auction.id}/reports/final-squads?format=json`)).json()).rows.find((r: { role: string }) => r.role !== 'Captain (playing)').player as string;
   await expect(c2.getByText(soldName).first()).toBeVisible();
   await c2.screenshot({ path: test.info().outputPath('captain-mobile-squad.png') });
   const budget = await (await admin.request.get(`/api/admin/auctions/${auction.id}/reports/budget-summary?format=json`)).json();

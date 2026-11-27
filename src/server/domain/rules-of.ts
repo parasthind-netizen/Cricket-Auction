@@ -25,11 +25,19 @@ export function squadRulesOf(
   };
 }
 
-export function teamFundsOf(t: Pick<Team, 'budgetTotal' | 'spent' | 'squadCount' | 'minSquadSize' | 'maxSquadSize'>): TeamFunds {
+/**
+ * Team funds/squad for the shared rules. When the event counts the playing
+ * captain (captainInSquad) and the team has a captain, that is one fixed member.
+ */
+export function teamFundsOf(
+  t: Pick<Team, 'budgetTotal' | 'spent' | 'squadCount' | 'minSquadSize' | 'maxSquadSize'> & { captainUserId?: string | null },
+  opts: { captainInSquad?: boolean } = {},
+): TeamFunds {
   return {
     budgetTotal: t.budgetTotal,
     spent: t.spent,
     squadCount: t.squadCount,
+    fixedMembers: opts.captainInSquad && t.captainUserId ? 1 : 0,
     minSquadSize: t.minSquadSize,
     maxSquadSize: t.maxSquadSize,
   };

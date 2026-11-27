@@ -59,7 +59,7 @@ export default function PrintSquadsPage() {
                       <td>{p.employee_id}</td>
                       <td>{p.department}</td>
                       <td>{p.role}</td>
-                      <td className="text-right tabular-nums">{money(Number(p.amount))}</td>
+                      <td className="text-right tabular-nums">{p.amount === '' ? '—' : money(Number(p.amount))}</td>
                     </tr>
                   ))}
                   {!players.length && (

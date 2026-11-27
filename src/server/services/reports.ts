@@ -17,7 +17,7 @@ async function auctionOrThrow(ctx: Ctx, auctionId: string) {
 }
 
 export async function finalSquads(ctx: Ctx, auctionId: string): Promise<Sheet> {
-  await auctionOrThrow(ctx, auctionId);
+  const auction = await auctionOrThrow(ctx, auctionId);
   const teams = await ctx.db.team.findMany({
     where: { auctionId, archivedAt: null },
     orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
@@ -32,6 +32,9 @@ export async function finalSquads(ctx: Ctx, auctionId: string): Promise<Sheet> {
   const appById = new Map(apps.map((a) => [a.id, a]));
   const rows: Record<string, unknown>[] = [];
   for (const t of teams) {
+    if (auction.captainInSquad && t.captain) {
+      rows.push({ team: t.name, captain: t.captain.displayName, player: t.captain.displayName, employee_id: '', department: '', role: 'Captain (playing)', round: '', amount: '', acquired_at: '' });
+    }
     for (const r of roster.filter((x) => x.teamId === t.id)) {
       const sale = saleById.get(r.saleId)!;
       const p = playerById.get(r.playerId)!;

@@ -10,7 +10,8 @@
  * funds to buy a base-price player for every remaining minimum-squad slot
  * after the current purchase:
  *
- *   reserved = max(0, minSquad - (squadCount + 1)) * reservePerSlot
+ *   reserved = max(0, minSquad - (squadTotal + 1)) * reservePerSlot
+ *   (squadTotal = bought players + the playing captain when counted)
  *   maxLegalBid = remaining - reserved            (0 when the squad is full)
  *
  * where reservePerSlot is the event default base price.
@@ -41,7 +42,10 @@ export interface SquadRules {
 export interface TeamFunds {
   budgetTotal: number;
   spent: number;
+  /** Players bought in this auction. */
   squadCount: number;
+  /** Members who are not bought, e.g. the playing captain (counts toward squad limits). */
+  fixedMembers?: number | null;
   minSquadSize?: number | null;
   maxSquadSize?: number | null;
 }
@@ -113,13 +117,18 @@ export function effectiveMaxSquad(team: TeamFunds, rules: SquadRules): number {
   return team.maxSquadSize ?? rules.maxSquadSize;
 }
 
+/** Total squad size: bought players plus fixed members such as the playing captain. */
+export function squadTotal(team: TeamFunds): number {
+  return team.squadCount + (team.fixedMembers ?? 0);
+}
+
 export function isSquadFull(team: TeamFunds, rules: SquadRules): boolean {
-  return team.squadCount >= effectiveMaxSquad(team, rules);
+  return squadTotal(team) >= effectiveMaxSquad(team, rules);
 }
 
 export function reservedFunds(team: TeamFunds, rules: SquadRules): number {
   if (!rules.reserveForMinSquad) return 0;
-  const slotsAfterThisPurchase = Math.max(0, effectiveMinSquad(team, rules) - (team.squadCount + 1));
+  const slotsAfterThisPurchase = Math.max(0, effectiveMinSquad(team, rules) - (squadTotal(team) + 1));
   return slotsAfterThisPurchase * rules.reservePerSlot;
 }
 
@@ -222,8 +231,9 @@ export function feasibilityWarnings(input: FeasibilityInput): SetupWarning[] {
   if (teams.length < 2) out.push({ level: 'error', code: 'TEAMS', message: 'At least two teams are required.' });
   if (input.availablePlayers === 0)
     out.push({ level: 'error', code: 'PLAYERS', message: 'No available players are enrolled.' });
-  const minSlots = teams.reduce((s, t) => s + effectiveMinSquad(t, squadRules), 0);
-  const maxSlots = teams.reduce((s, t) => s + effectiveMaxSquad(t, squadRules), 0);
+  // Slots that must/can be filled by auction purchases (the playing captain already fills one).
+  const minSlots = teams.reduce((s, t) => s + Math.max(0, effectiveMinSquad(t, squadRules) - (t.fixedMembers ?? 0)), 0);
+  const maxSlots = teams.reduce((s, t) => s + Math.max(0, effectiveMaxSquad(t, squadRules) - (t.fixedMembers ?? 0)), 0);
   if (minSlots > input.availablePlayers)
     out.push({
       level: 'warning',
@@ -237,7 +247,7 @@ export function feasibilityWarnings(input: FeasibilityInput): SetupWarning[] {
       message: `${input.availablePlayers - maxSlots} players cannot be bought even if every squad fills (${maxSlots} total slots).`,
     });
   for (const t of teams) {
-    const need = (effectiveMinSquad(t, squadRules) - t.squadCount) * input.minBasePrice;
+    const need = Math.max(0, effectiveMinSquad(t, squadRules) - squadTotal(t)) * input.minBasePrice;
     if (need > teamRemaining(t))
       out.push({
         level: 'warning',

@@ -69,7 +69,10 @@ export interface PublicTeam {
   budgetTotal: number | null;
   spent: number | null;
   remaining: number | null;
+  /** Total squad including the playing captain when counted. */
   squadCount: number;
+  /** True when the team's captain is counted as one squad member. */
+  captainCounted: boolean;
   minSquadSize: number;
   maxSquadSize: number;
   maxBid: number | null;
@@ -187,7 +190,9 @@ export interface LiveSnapshot {
 
 export interface RosterPlayer {
   name: string;
-  role: PlayerRole;
+  /** null for the playing captain (not an auctioned player). */
+  role: PlayerRole | null;
+  isCaptain?: boolean;
   department: string | null;
   photoUrl: string | null;
   amount: number;

@@ -8,6 +8,7 @@ import { hashPassword, temporaryPassword, verifyPassword } from '../auth/passwor
 import { createResetToken, revokeUserSessions } from '../auth/sessions';
 import { writeAudit } from '../domain/audit';
 import type { Actor, Ctx } from '../domain/context';
+import { emitEvent, withAuctionTx } from '../domain/tx';
 import { bus } from '../realtime/bus';
 
 export const createUserSchema = z.object({
@@ -108,4 +109,43 @@ export async function listUsers(ctx: Ctx, role?: 'ADMIN' | 'CAPTAIN') {
     include: { captainOfTeams: { where: { archivedAt: null }, select: { id: true, name: true, auctionId: true, auction: { select: { name: true, status: true } } } } },
   });
   return users.map((u) => ({ ...userDto(u), teams: u.captainOfTeams }));
+}
+
+/**
+ * Permanently delete a captain/admin account that has no bidding history.
+ * Accounts that placed or recorded bids are kept for the audit trail
+ * (deactivate them instead). The primary admin can never be deleted.
+ */
+export async function deleteUser(ctx: Ctx, actor: Actor, userId: string) {
+  const user = await ctx.db.user.findUnique({
+    where: { id: userId },
+    include: { captainOfTeams: { where: { archivedAt: null }, include: { auction: { select: { id: true, status: true } } } } },
+  });
+  if (!user) throw notFound('User');
+  if (userId === actor.userId) throw validation('You cannot delete your own account');
+  if (user.username === PRIMARY_ADMIN_USERNAME) throw validation(`${PRIMARY_ADMIN_USERNAME} is the primary administrator and cannot be deleted`);
+  if (user.role === 'ADMIN') {
+    const others = await ctx.db.user.count({ where: { role: 'ADMIN', isActive: true, id: { not: userId } } });
+    if (others === 0) throw validation('At least one active administrator is required');
+  }
+  const bids = await ctx.db.bid.count({ where: { userId } });
+  if (bids > 0) {
+    throw new AppError('INVALID_STATE', `${user.displayName} has bids in the auction history, so the account must be kept. Deactivate it instead.`);
+  }
+  const live = user.captainOfTeams.find((t) => t.auction.status === 'LIVE');
+  if (live) throw new AppError('INVALID_STATE', `${user.displayName} captains ${live.name} in a live auction. Pause the auction first.`);
+  for (const t of user.captainOfTeams) {
+    await withAuctionTx(ctx, t.auctionId, async (tx) => {
+      await tx.team.update({ where: { id: t.id }, data: { captainUserId: null } });
+      await emitEvent(tx, t.auctionId, 'TEAM_UPDATED', { teamId: t.id, captainRemoved: true }, actor.userId);
+    });
+  }
+  await ctx.db.$transaction(async (tx) => {
+    await tx.session.deleteMany({ where: { userId } });
+    await tx.passwordResetToken.deleteMany({ where: { userId } });
+    await tx.user.delete({ where: { id: userId } });
+    await writeAudit(tx, actor, { action: 'user.delete', entityType: 'User', entityId: userId, before: { username: user.username, displayName: user.displayName, role: user.role } });
+  });
+  bus.emitTyped('user-sessions-revoked', { userId });
+  for (const t of user.captainOfTeams) bus.emitTyped('captain-access-changed', { auctionId: t.auctionId, userIds: [userId] });
 }

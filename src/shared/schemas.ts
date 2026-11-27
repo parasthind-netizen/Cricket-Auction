@@ -137,6 +137,7 @@ export const ruleSettingsSchema = z
     minSquadSize: z.number().int().min(0).max(100),
     maxSquadSize: z.number().int().min(1).max(100),
     reserveForMinSquad: z.boolean(),
+    captainInSquad: z.boolean(),
     shuffleOrder: z.boolean(),
     roleTargets: z.record(z.string(), z.number().int().min(0).max(100)),
   })

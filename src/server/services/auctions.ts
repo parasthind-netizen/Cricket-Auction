@@ -1,6 +1,6 @@
 /** Auction (event) administration: create/duplicate, settings, activation, archive. */
 import crypto from 'node:crypto';
-import { feasibilityWarnings, maxLegalBid, effectiveMaxSquad, type SetupWarning } from '@shared/rules';
+import { feasibilityWarnings, maxLegalBid, effectiveMaxSquad, squadTotal, type SetupWarning } from '@shared/rules';
 import {
   cosmeticSettingsSchema,
   createAuctionSchema,
@@ -31,6 +31,7 @@ const RULE_FIELDS = [
   'minSquadSize',
   'maxSquadSize',
   'reserveForMinSquad',
+  'captainInSquad',
   'shuffleOrder',
   'roleTargets',
 ] as const;
@@ -179,11 +180,12 @@ export async function updateRuleSettings(ctx: Ctx, actor: Actor, auctionId: stri
     const teams = await tx.team.findMany({ where: { auctionId, archivedAt: null } });
     const lot = before.activeAppearanceId ? await tx.appearance.findUnique({ where: { id: before.activeAppearanceId } }) : null;
     for (const t of teams) {
-      const funds = teamFundsOf(t);
+      const funds = teamFundsOf(t, { captainInSquad: next.captainInSquad });
       const max = effectiveMaxSquad(funds, nextRules);
+      const total = squadTotal(funds);
       const leading = lot?.leadingTeamId === t.id && lot.highestAmount !== null;
-      if (t.squadCount > max || (leading && t.squadCount >= max)) {
-        throw invalidState(`${t.name} already has ${t.squadCount} players${leading ? ' and leads the active lot' : ''}; maximum squad size is too small`);
+      if (total > max || (leading && total >= max)) {
+        throw invalidState(`${t.name} already has ${total} squad members${funds.fixedMembers ? ' (including the captain)' : ''}${leading ? ' and leads the active lot' : ''}; maximum squad size is too small`);
       }
       if (leading && maxLegalBid(funds, nextRules) < lot!.highestAmount!) {
         throw invalidState(`${t.name}'s leading bid of ${lot!.highestAmount} would become unaffordable under these rules`);
@@ -221,7 +223,7 @@ export async function setupWarnings(ctx: Ctx, auctionId: string, tx?: Tx): Promi
   const appearances = await db.appearance.findMany({ where: { auctionId, status: 'QUEUED' }, select: { basePrice: true } });
   const minBase = appearances.length ? Math.min(...appearances.map((a) => a.basePrice)) : auction.defaultBasePrice;
   const warnings = feasibilityWarnings({
-    teams: teams.map((t) => ({ ...teamFundsOf(t), name: t.name, hasCaptain: !!t.captainUserId })),
+    teams: teams.map((t) => ({ ...teamFundsOf(t, auction), name: t.name, hasCaptain: !!t.captainUserId })),
     availablePlayers: available,
     minBasePrice: minBase,
     squadRules: squadRulesOf(auction),

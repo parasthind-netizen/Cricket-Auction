@@ -133,7 +133,7 @@ async function placeBid(
     auctionStatus: auction.status,
     recoveryRequired: auction.recoveryRequired,
     lot: { status: lot.status, basePrice: lot.basePrice, highestAmount: lot.highestAmount, leadingTeamId: lot.leadingTeamId },
-    team: { id: team.id, ...teamFundsOf(team) },
+    team: { id: team.id, ...teamFundsOf(team, auction) },
     bidRules,
     squadRules,
   });
@@ -614,7 +614,7 @@ async function handleAdmin(h: HandlerCtx, cmd: AdminCommand): Promise<HandlerRes
       await lockTeamRows(tx, [cmd.teamId]);
       const team = await tx.team.findUnique({ where: { id: cmd.teamId } });
       if (!team || team.auctionId !== auction.id) throw notFound('Team');
-      const after = { ...teamFundsOf(team), budgetTotal: team.budgetTotal + cmd.delta };
+      const after = { ...teamFundsOf(team, auction), budgetTotal: team.budgetTotal + cmd.delta };
       const remainingAfter = after.budgetTotal - after.spent;
       if (remainingAfter < 0) throw invalidState(`This would leave ${team.name} with negative funds (${remainingAfter})`);
       if (auction.activeAppearanceId) {

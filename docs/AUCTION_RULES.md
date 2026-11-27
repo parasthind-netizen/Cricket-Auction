@@ -100,3 +100,9 @@ Winning amounts are never edited silently and there is no manual "SOLD" button t
 | Next-player advance | Manual |
 | Result display | 8 seconds (used for automatic advance) |
 | Display timezone | Asia/Kolkata (all times stored in UTC) |
+
+## Playing captain
+
+- With **"Playing captain counts as a squad member"** on (the default, Auctions → Bidding & budget rules), each team's assigned captain fills **one squad place**. With a maximum squad of 10, a team can buy **9** players; bidding is blocked when players + captain reach the maximum.
+- The captain also counts toward the **minimum squad** (setup checks and the optional reserve formula use players + captain) and is listed first in every roster, the captain app's *My Squad*, the projector's final squads and the final-squads report (role "Captain (playing)", no price).
+- Switch it off for non-playing captains; squads are then made only of bought players. A captain cannot be assigned to a team whose squad is already full.

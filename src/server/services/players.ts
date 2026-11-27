@@ -9,6 +9,7 @@ import type { Actor, Ctx } from '../domain/context';
 import { withAuctionTx, emitEvent } from '../domain/tx';
 import { assertNotActiveLot, enrollPlayers, syncAvailability } from './enrollment';
 import { parseTable, type Sheet } from './spreadsheet';
+import { getStorage } from '../storage/storage';
 
 export function normalizeEmployeeId(id: string) {
   return id.trim().toUpperCase();
@@ -330,4 +331,45 @@ export async function playersSheet(ctx: Ctx, includeArchived = false): Promise<S
       archived: p.archivedAt ? 'Yes' : 'No',
     })),
   };
+}
+
+/**
+ * Permanently delete a player who has no auction history (never bid on, sold
+ * or settled). Queued enrollments are removed from their events. Players with
+ * history must be archived instead so results stay intact.
+ */
+export async function deletePlayer(ctx: Ctx, actor: Actor, playerId: string) {
+  const player = await ctx.db.player.findUnique({ where: { id: playerId }, include: { enrollments: true } });
+  if (!player) throw notFound('Player');
+  const [sales, bids, settled] = await Promise.all([
+    ctx.db.sale.count({ where: { playerId } }),
+    ctx.db.bid.count({ where: { appearance: { playerId } } }),
+    ctx.db.appearance.count({ where: { playerId, status: { in: ['LIVE', 'PAUSED', 'SOLD', 'UNSOLD', 'REVERSED'] } } }),
+  ]);
+  if (sales || bids || settled) {
+    throw invalidState(`${player.fullName} already has auction history (bids or results). Archive the player instead so results stay intact.`);
+  }
+  for (const e of player.enrollments) {
+    await withAuctionTx(ctx, e.auctionId, async (tx) => {
+      const auction = await tx.auction.findUniqueOrThrow({ where: { id: e.auctionId } });
+      if (auction.onDeckAppearanceId) {
+        const od = await tx.appearance.findUnique({ where: { id: auction.onDeckAppearanceId } });
+        if (od?.enrollmentId === e.id) await tx.auction.update({ where: { id: auction.id }, data: { onDeckAppearanceId: null } });
+      }
+      await tx.appearance.deleteMany({ where: { enrollmentId: e.id } });
+      await tx.enrollment.delete({ where: { id: e.id } });
+      await emitEvent(tx, e.auctionId, 'QUEUE_CHANGED', { removedPlayer: playerId }, actor.userId);
+    });
+  }
+  await ctx.db.player.delete({ where: { id: playerId } });
+  await writeAudit(ctx.db, actor, { action: 'player.delete', entityType: 'Player', entityId: playerId, before: { employeeId: player.employeeId, fullName: player.fullName } });
+  // Remove the player's photo when nothing else uses it.
+  if (player.photoId) {
+    const asset = await ctx.db.mediaAsset.findUnique({ where: { id: player.photoId } });
+    const stillUsed = await ctx.db.appearance.count({ where: { photoId: player.photoId } });
+    if (asset && !stillUsed) {
+      await ctx.db.mediaAsset.delete({ where: { id: asset.id } });
+      await getStorage(ctx.config.uploadDir).remove(asset.storageKey).catch(() => {});
+    }
+  }
 }

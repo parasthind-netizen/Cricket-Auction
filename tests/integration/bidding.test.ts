@@ -209,7 +209,8 @@ describe('concurrency (criteria 2, 4)', () => {
 
 describe('rejections (criterion 3)', () => {
   it('rejects stale, wrong-lot, unauthorised, paused, full-squad and unaffordable bids', async () => {
-    const f = await seedAuction(ctx, { budget: 1000, rules: { maxSquadSize: 1, minSquadSize: 0 } });
+    // Max squad 2 with the playing captain counted: each team can buy exactly one player.
+    const f = await seedAuction(ctx, { budget: 1000, rules: { maxSquadSize: 2, minSquadSize: 0 } });
     const other = await seedAuction(ctx);
     const lotId = await startNext(ctx, f);
     const lot = await lotState(ctx, lotId);

@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 import Cropper, { type Area } from 'react-easy-crop';
 import { toast } from 'sonner';
-import { Archive, ArchiveRestore, Download, FileSpreadsheet, ImagePlus, Pencil, Plus, Upload } from 'lucide-react';
+import { Archive, ArchiveRestore, Trash2, Download, FileSpreadsheet, ImagePlus, Pencil, Plus, Upload } from 'lucide-react';
 import { PLAYER_ROLES, ROLE_LABELS, type PlayerRole } from '@shared/types';
 import { api, errorMessage } from '../../lib/api';
 import type { Player } from '../../lib/admin-types';
@@ -133,6 +133,19 @@ export default function PlayersPage() {
                           <span className="hidden xl:inline">Archive</span>
                         </ConfirmButton>
                       )}
+                      <ConfirmButton
+                        size="sm"
+                        buttonVariant="ghost"
+                        variant="danger"
+                        icon={<Trash2 className="size-4 text-rose-300" />}
+                        ariaLabel={`Delete ${p.fullName}`}
+                        title={`Delete ${p.fullName} permanently?`}
+                        description="Removes the player and any queued (not yet auctioned) entries. Only possible if the player was never bid on or auctioned; otherwise archive them so results stay intact."
+                        confirmLabel="Delete"
+                        onConfirm={() => api.del(`/api/admin/players/${p.id}`).then(() => { toast.success('Player deleted'); refresh(); }, (e) => toast.error(errorMessage(e)))}
+                      >
+                        <span className="hidden xl:inline">Delete</span>
+                      </ConfirmButton>
                     </div>
                   </Td>
                 </tr>

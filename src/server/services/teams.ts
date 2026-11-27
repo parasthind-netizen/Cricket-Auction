@@ -1,5 +1,5 @@
 /** Teams: per-auction purse, squad limits, captains; reusable templates. */
-import { maxLegalBid, effectiveMaxSquad } from '@shared/rules';
+import { maxLegalBid, effectiveMaxSquad, squadTotal } from '@shared/rules';
 import { teamInputSchema } from '@shared/schemas';
 import { z } from 'zod';
 import type { Tx } from '../db';
@@ -83,15 +83,21 @@ export async function updateTeam(ctx: Ctx, actor: Actor, teamId: string, input: 
     const rules = squadRulesOf(auction);
     const lot = auction.activeAppearanceId ? await tx.appearance.findUnique({ where: { id: auction.activeAppearanceId } }) : null;
     const leading = lot?.leadingTeamId === teamId && lot.highestAmount !== null;
+    if (update.captainUserId && !team.captainUserId && auction.captainInSquad) {
+      const withCaptain = teamFundsOf({ ...team, captainUserId: update.captainUserId as string }, auction);
+      if (squadTotal(withCaptain) > effectiveMaxSquad(withCaptain, rules)) {
+        throw invalidState(`${team.name} already has a full squad; the playing captain would exceed the maximum`);
+      }
+    }
 
     if (data.minSquadSize !== undefined || data.maxSquadSize !== undefined) {
-      const after = { ...teamFundsOf(team), minSquadSize: data.minSquadSize ?? team.minSquadSize, maxSquadSize: data.maxSquadSize ?? team.maxSquadSize };
+      const after = { ...teamFundsOf({ ...team, captainUserId: (update.captainUserId as string | null | undefined) ?? team.captainUserId }, auction), minSquadSize: data.minSquadSize ?? team.minSquadSize, maxSquadSize: data.maxSquadSize ?? team.maxSquadSize };
       if ((data.minSquadSize !== undefined ? data.minSquadSize : team.minSquadSize) !== null && after.maxSquadSize !== null && (after.minSquadSize ?? 0) > after.maxSquadSize) {
         throw validation('Minimum squad size cannot exceed maximum');
       }
       const max = effectiveMaxSquad(after, rules);
-      if (team.squadCount > max || (leading && team.squadCount >= max)) {
-        throw invalidState(`${team.name} already has ${team.squadCount} players; maximum is too small`);
+      if (squadTotal(after) > max || (leading && squadTotal(after) >= max)) {
+        throw invalidState(`${team.name} already has ${squadTotal(after)} squad members; maximum is too small`);
       }
       if (leading && maxLegalBid(after, rules) < lot!.highestAmount!) throw invalidState('This would invalidate the active leading bid');
       update.minSquadSize = after.minSquadSize;
@@ -152,7 +158,7 @@ export async function archiveTeam(ctx: Ctx, actor: Actor, teamId: string) {
   if (!team) throw notFound('Team');
   await withAuctionTx(ctx, team.auctionId, async (tx) => {
     const auction = await tx.auction.findUniqueOrThrow({ where: { id: team.auctionId } });
-    if (!['DRAFT', 'READY'].includes(auction.status)) throw invalidState('Teams can only be removed before the event starts');
+    if (!['DRAFT', 'READY', 'PAUSED'].includes(auction.status)) throw invalidState('Teams can be removed in draft or ready, or while the auction is paused');
     const bids = await tx.bid.count({ where: { teamId } });
     if (bids > 0 || team.squadCount > 0) throw invalidState('This team has bids or players and cannot be removed');
     await tx.team.update({ where: { id: teamId }, data: { archivedAt: new Date(), captainUserId: null, name: `${team.name} (removed ${Date.now()})` } });
@@ -178,13 +184,13 @@ export async function listTeams(ctx: Ctx, auctionId: string) {
   });
   const roleOf = new Map(appearances.map((a) => [a.playerId, a.playerRole]));
   return teams.map((t) => {
-    const funds = teamFundsOf(t);
+    const funds = teamFundsOf(t, auction);
     const composition: Record<string, number> = { BATSMAN: 0, BOWLER: 0, ALL_ROUNDER: 0, WICKETKEEPER: 0 };
     for (const r of roster.filter((x) => x.teamId === t.id)) {
       const role = roleOf.get(r.playerId);
       if (role) composition[role] = (composition[role] ?? 0) + 1;
     }
-    return { ...t, remaining: t.budgetTotal - t.spent, maxBid: maxLegalBid(funds, rules), composition };
+    return { ...t, remaining: t.budgetTotal - t.spent, maxBid: maxLegalBid(funds, rules), squadTotal: squadTotal(funds), captainCounted: (funds.fixedMembers ?? 0) > 0, composition };
   });
 }
 

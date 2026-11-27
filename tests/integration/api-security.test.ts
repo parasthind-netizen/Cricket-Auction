@@ -184,7 +184,9 @@ describe('public projection (criterion 12)', () => {
     expect(snap.headers.get('cache-control')).toContain('no-store');
     expect(snap.headers.get('x-robots-tag')).toContain('noindex');
     const rosters = await aud.req('GET', `/api/public/auctions/${f.auctionId}/rosters`);
-    expect(rosters.json.rosters.flatMap((r: { players: unknown[] }) => r.players)).toHaveLength(1);
+    const all = rosters.json.rosters.flatMap((r: { players: Array<{ isCaptain?: boolean }> }) => r.players);
+    expect(all.filter((p: { isCaptain?: boolean }) => !p.isCaptain)).toHaveLength(1);
+    expect(all.filter((p: { isCaptain?: boolean }) => p.isCaptain)).toHaveLength(3); // playing captains are listed
     for (const body of [snap.text, rosters.text]) {
       expect(body).not.toMatch(/EMP-/);
       expect(body).not.toMatch(/@example\.test/);

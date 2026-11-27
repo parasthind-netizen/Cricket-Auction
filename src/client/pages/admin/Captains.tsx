@@ -1,7 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Copy, KeyRound, LogOut, Plus, UserCheck, UserX } from 'lucide-react';
+import { Copy, KeyRound, LogOut, Plus, Trash2, UserCheck, UserX } from 'lucide-react';
+import { PRIMARY_ADMIN_USERNAME } from '@shared/accounts';
+import { useAuth } from '../../lib/auth';
 import { formatDateTime } from '@shared/format';
 import { api, errorMessage } from '../../lib/api';
 import type { TeamRow, UserRow } from '../../lib/admin-types';
@@ -31,6 +33,7 @@ export function SecretReveal({ title, value, note, onClose }: { title: string; v
 export function UsersManager({ role }: { role: 'ADMIN' | 'CAPTAIN' }) {
   const qc = useQueryClient();
   const { auctionId, auction } = useSelectedAuction();
+  const { me } = useAuth();
   const users = useQuery({ queryKey: ['users', role], queryFn: () => api.get<UserRow[]>(`/api/admin/users?role=${role}`) });
   const teams = useQuery({ queryKey: ['teams', auctionId], queryFn: () => api.get<TeamRow[]>(`/api/admin/auctions/${auctionId}/teams`), enabled: role === 'CAPTAIN' && !!auctionId });
   const [creating, setCreating] = useState(false);
@@ -108,6 +111,21 @@ export function UsersManager({ role }: { role: 'ADMIN' | 'CAPTAIN' }) {
                             onConfirm={() => act(() => api.patch(`/api/admin/users/${u.id}`, { isActive: false }), 'Deactivated')}>Deactivate</ConfirmButton>
                         ) : (
                           <Button size="sm" variant="ghost" icon={<UserCheck className="size-4" />} onClick={() => act(() => api.patch(`/api/admin/users/${u.id}`, { isActive: true }), 'Reactivated')}>Reactivate</Button>
+                        )}
+                        {u.id !== me?.user.id && u.username !== PRIMARY_ADMIN_USERNAME && (
+                          <ConfirmButton
+                            size="sm"
+                            buttonVariant="ghost"
+                            variant="danger"
+                            icon={<Trash2 className="size-4 text-rose-300" />}
+                            ariaLabel={`Delete ${u.displayName}`}
+                            title={`Delete ${u.displayName} permanently?`}
+                            description={`The account is removed and unassigned from its teams. Only possible if ${role === 'CAPTAIN' ? 'this captain has never bid' : 'this admin never recorded a bid'}; otherwise use Deactivate so the auction history stays intact.`}
+                            confirmLabel="Delete"
+                            onConfirm={() => act(() => api.del(`/api/admin/users/${u.id}`), 'Account deleted')}
+                          >
+                            <span className="hidden xl:inline">Delete</span>
+                          </ConfirmButton>
                         )}
                       </div>
                     </Td>

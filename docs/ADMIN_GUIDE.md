@@ -250,3 +250,9 @@ The audience cannot bid or control anything. It only receives the fields you pub
 - [ ] Export a **test report** (final squads CSV) and print the squads page once.
 - [ ] Have a **spare laptop** signed in as a second admin, in case the main laptop fails.
 - [ ] After the rehearsal, archive or ignore the practice event, then **Activate** the real event.
+
+## Removing captains, players and teams
+
+- **Captain or admin account:** Captains (or Settings → Administrators) → **Delete**. Allowed only if the account never placed or recorded a bid; it is unassigned from its teams and signed out. Accounts with bidding history must be **Deactivated** instead so the history stays intact. The primary admin `admin@techsarasolutions.com` and your own account cannot be deleted. Pause a live auction before deleting one of its captains.
+- **Player:** Players → **Delete**. Allowed only if the player was never bid on or auctioned; queued entries are removed from events. Otherwise use **Archive** (hidden and withdrawn from open events, history kept).
+- **Team:** Teams → **Remove**. Allowed in draft/ready, or while the auction is paused, when the team has no bids and no bought players. The captain is unassigned and the team is archived.

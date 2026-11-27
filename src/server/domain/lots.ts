@@ -2,7 +2,7 @@
 import type { Tx } from '../db';
 import { invalidState } from '../errors';
 import type { Auction, Enrollment, Player } from '../generated/prisma/client';
-import { effectiveMaxSquad } from '@shared/rules';
+import { isSquadFull } from '@shared/rules';
 import type { Actor } from './context';
 import { squadRulesOf, teamFundsOf } from './rules-of';
 import { dbNow, emitEvent, lockAppearanceRow, lockTeamRows, scheduleJob, settleJobKey } from './tx';
@@ -95,7 +95,7 @@ export async function settleLot(tx: Tx, auction: Auction, appearanceId: string, 
     await lockTeamRows(tx, [lot.leadingTeamId]);
     const team = await tx.team.findUniqueOrThrow({ where: { id: lot.leadingTeamId } });
     const rules = squadRulesOf(auction);
-    if (team.squadCount >= effectiveMaxSquad(teamFundsOf(team), rules)) {
+    if (isSquadFull(teamFundsOf(team, auction), rules)) {
       throw invalidState(`${team.name}'s squad is already full; cancel this lot instead.`);
     }
     const amount = lot.highestAmount;

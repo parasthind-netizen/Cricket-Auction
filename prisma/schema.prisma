@@ -269,6 +269,7 @@ model Auction {
   advanceMode        AdvanceMode   @default(MANUAL)
   minSquadSize       Int           @default(6)
   maxSquadSize       Int           @default(10)
+  captainInSquad     Boolean       @default(true)
   reserveForMinSquad Boolean       @default(false)
   shuffleOrder       Boolean       @default(false)
   roleTargets        Json          @default("{}")

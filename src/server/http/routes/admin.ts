@@ -29,6 +29,7 @@ import {
   archivePlayer,
   commitImport,
   createPlayer,
+  deletePlayer,
   discardImport,
   listPlayers,
   playersSheet,
@@ -41,7 +42,7 @@ import {
 import { budgetSummary, buildReport, finalSquads, REPORT_KINDS, type ReportKind } from '../../services/reports';
 import { toCsv, toXlsx, type Sheet } from '../../services/spreadsheet';
 import { archiveTeam, createTeam, listTeams, setTeamLogo, teamsFromTemplates, templateSchema, updateTeam } from '../../services/teams';
-import { createUser, issueResetLink, listUsers, updateUser } from '../../services/users';
+import { createUser, deleteUser, issueResetLink, listUsers, updateUser } from '../../services/users';
 import { revokeUserSessions } from '../../auth/sessions';
 import { getStorage } from '../../storage/storage';
 import { actorOf, body, requireUser } from '../middleware';
@@ -148,6 +149,10 @@ export function adminRouter(ctx: Ctx, realtime: RealtimeInfo) {
   r.post('/users/:id/reset-link', async (req, res) => {
     res.json(await issueResetLink(ctx, actorOf(req), String(req.params.id)));
   });
+  r.delete('/users/:id', async (req, res) => {
+    await deleteUser(ctx, actorOf(req), String(req.params.id));
+    res.json({ ok: true });
+  });
   r.post('/users/:id/revoke-sessions', async (req, res) => {
     const id = String(req.params.id);
     await revokeUserSessions(ctx.db, id, 'revoked by admin', id === actorOf(req).userId ? req.auth!.id : undefined);
@@ -201,6 +206,10 @@ export function adminRouter(ctx: Ctx, realtime: RealtimeInfo) {
   });
   r.patch('/players/:id', async (req, res) => {
     res.json(await updatePlayer(ctx, actorOf(req), String(req.params.id), req.body));
+  });
+  r.delete('/players/:id', async (req, res) => {
+    await deletePlayer(ctx, actorOf(req), String(req.params.id));
+    res.json({ ok: true });
   });
   r.post('/players/:id/archive', async (req, res) => {
     res.json(await archivePlayer(ctx, actorOf(req), String(req.params.id), true));

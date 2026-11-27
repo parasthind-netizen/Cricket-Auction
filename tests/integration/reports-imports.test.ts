@@ -26,9 +26,11 @@ describe('reports (criterion 17)', () => {
 
     const squads = await finalSquads(ctx, f.auctionId);
     const active = await ctx.db.sale.findMany({ where: { auctionId: f.auctionId, reversedAt: null } });
-    expect(squads.rows).toHaveLength(active.length);
-    expect(squads.rows.reduce((s, r) => s + Number(r.amount), 0)).toBe(active.reduce((s, r) => s + r.amount, 0));
-    expect(squads.rows.every((r) => String(r.employee_id).startsWith('EMP-'))).toBe(true);
+    const bought = squads.rows.filter((r) => r.role !== 'Captain (playing)');
+    expect(squads.rows.filter((r) => r.role === 'Captain (playing)')).toHaveLength(f.teamIds.length);
+    expect(bought).toHaveLength(active.length);
+    expect(bought.reduce((s, r) => s + Number(r.amount), 0)).toBe(active.reduce((s, r) => s + r.amount, 0));
+    expect(bought.every((r) => String(r.employee_id).startsWith('EMP-'))).toBe(true);
 
     const summary = await budgetSummary(ctx, f.auctionId);
     expect(summary.allReconcile).toBe(true);

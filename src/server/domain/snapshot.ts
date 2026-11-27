@@ -7,7 +7,7 @@
  * Snapshots are read in one REPEATABLE READ transaction so they are consistent.
  */
 import { DEFAULT_AUDIO_FILES } from '@shared/audio';
-import { maxLegalBid, nextBidAmount, effectiveMaxSquad, effectiveMinSquad } from '@shared/rules';
+import { maxLegalBid, nextBidAmount, effectiveMaxSquad, effectiveMinSquad, squadTotal } from '@shared/rules';
 import type {
   AdminSnapshot,
   AudioSlotState,
@@ -63,7 +63,7 @@ export async function buildSnapshot(ctx: Ctx, auctionId: string, audience: Audie
 
       const showBudgets = !isPublic || display.showBudgets;
       const publicTeams: PublicTeam[] = teams.map((t) => {
-        const funds = teamFundsOf(t);
+        const funds = teamFundsOf(t, auction);
         return {
           id: t.id,
           name: t.name,
@@ -76,7 +76,8 @@ export async function buildSnapshot(ctx: Ctx, auctionId: string, audience: Audie
           budgetTotal: showBudgets ? t.budgetTotal : null,
           spent: showBudgets ? t.spent : null,
           remaining: showBudgets ? t.budgetTotal - t.spent : null,
-          squadCount: t.squadCount,
+          squadCount: squadTotal(funds),
+          captainCounted: (funds.fixedMembers ?? 0) > 0,
           minSquadSize: effectiveMinSquad(funds, squadRules),
           maxSquadSize: effectiveMaxSquad(funds, squadRules),
           maxBid: showBudgets ? maxLegalBid(funds, squadRules) : null,
@@ -271,7 +272,7 @@ export async function buildSnapshot(ctx: Ctx, auctionId: string, audience: Audie
 }
 
 export async function buildRosters(ctx: Ctx, auctionId: string, audience: Audience): Promise<RostersPayload> {
-  const auction = await ctx.db.auction.findUnique({ where: { id: auctionId }, select: { rostersVersion: true, display: true } });
+  const auction = await ctx.db.auction.findUnique({ where: { id: auctionId }, select: { rostersVersion: true, display: true, captainInSquad: true } });
   if (!auction) throw notFound('Auction');
   const display = displayOf(auction.display);
   if (audience === 'public' && !display.showRosters) {
@@ -287,7 +288,7 @@ export async function buildRosters(ctx: Ctx, auctionId: string, audience: Audien
     audience === 'admin'
       ? await ctx.db.player.findMany({ where: { id: { in: entries.map((e) => e.playerId) } }, select: { id: true, employeeId: true } })
       : [];
-  const teams = await ctx.db.team.findMany({ where: { auctionId, archivedAt: null }, select: { id: true } });
+  const teams = await ctx.db.team.findMany({ where: { auctionId, archivedAt: null }, select: { id: true, captain: { select: { displayName: true } } } });
   const saleById = new Map(sales.map((s) => [s.id, s]));
   const appById = new Map(appearances.map((a) => [a.id, a]));
   const empById = new Map(players.map((p) => [p.id, p.employeeId]));
@@ -296,7 +297,21 @@ export async function buildRosters(ctx: Ctx, auctionId: string, audience: Audien
     rostersVersion: auction.rostersVersion,
     rosters: teams.map((t) => ({
       teamId: t.id,
-      players: entries
+      players: [
+        ...(auction.captainInSquad && t.captain
+          ? [
+              {
+                name: audience === 'public' && !display.showCaptainNames ? 'Team captain' : t.captain.displayName,
+                role: null,
+                isCaptain: true,
+                department: null,
+                photoUrl: null,
+                amount: 0,
+                acquiredAt: '',
+              },
+            ]
+          : []),
+        ...entries
         .filter((e) => e.teamId === t.id)
         .map((e) => {
           const sale = saleById.get(e.saleId)!;
@@ -311,6 +326,7 @@ export async function buildRosters(ctx: Ctx, auctionId: string, audience: Audien
             ...(audience === 'admin' ? { employeeId: empById.get(e.playerId) ?? '' } : {}),
           };
         }),
+      ],
     })),
   };
 }
