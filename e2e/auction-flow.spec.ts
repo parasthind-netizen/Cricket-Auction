@@ -212,4 +212,17 @@ test('admin records bids called out in the room and the projector shows them', a
   await expect(admin.getByText(/recorded by/).first()).toBeVisible();
   await admin.screenshot({ path: test.info().outputPath('admin-record-bid.png'), fullPage: true });
   await projector.screenshot({ path: test.info().outputPath('projector-recorded-bid.png') });
+
+  // Mark sold: the leader is preselected at their bid; choosing another team sells at the next bid.
+  await admin.getByTestId('mark-sold').click();
+  const dialog = admin.getByRole('alertdialog');
+  await expect(dialog.getByRole('radio', { name: /Desk Dragons/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(dialog.getByTestId('confirm-mark-sold')).toHaveText(/Sell to Desk Dragons for 2,000 pts/);
+  await dialog.getByRole('radio', { name: /Hall Hawks/ }).click();
+  await expect(dialog.getByTestId('confirm-mark-sold')).toHaveText(/Sell to Hall Hawks for 2,050 pts/);
+  await admin.screenshot({ path: test.info().outputPath('admin-mark-sold.png') });
+  await dialog.getByTestId('confirm-mark-sold').click();
+  await expect(projector.getByText('Sold!')).toBeVisible();
+  await expect(projector.getByTestId('result-banner')).toContainText('Hall Hawks');
+  await expect(projector.getByTestId('result-banner')).toContainText('2,050 pts');
 });

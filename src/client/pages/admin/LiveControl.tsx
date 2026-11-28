@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { AlertTriangle, ArrowDown, ArrowUp, Ban, ChevronsRight, Clock, Copy, ExternalLink, Gavel, Music2, Pause, Play, Plus, RotateCcw, Shuffle, SkipForward, Square, Users } from 'lucide-react';
 import { RecordBidPanel } from './RecordBidPanel';
 import { RevealPanel } from './RevealPanel';
+import { MarkSoldButton } from './MarkSoldButton';
 import { isRevealHighlight } from '@shared/sync';
 import type { AnyCommand } from '@shared/schemas';
 import type { AdminSnapshot } from '@shared/types';
@@ -274,6 +275,7 @@ function CurrentLot({ s, remaining, run, canControl }: { s: AdminSnapshot; remai
         >
           Close bidding & settle
         </ConfirmButton>
+        <MarkSoldButton s={s} run={run} canControl={canControl} />
         <ConfirmButton
           icon={<Ban className="size-4" />}
           variant={lot.bidCount > 0 ? 'danger' : undefined}

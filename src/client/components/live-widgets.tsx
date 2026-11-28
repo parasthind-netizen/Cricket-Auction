@@ -153,8 +153,9 @@ export function PlayerCard({ lot, money, large, avatarSize }: { lot: Pick<Public
   );
 }
 
-export function TeamBudgetGrid({ snapshot, highlightTeamId, compact, variant = 'grid' }: { snapshot: LiveSnapshot; highlightTeamId?: string | null; compact?: boolean; variant?: 'grid' | 'strip' }) {
+export function TeamBudgetGrid({ snapshot, highlightTeamId, compact, variant = 'grid' }: { snapshot: LiveSnapshot; highlightTeamId?: string | null; compact?: boolean; variant?: 'grid' | 'strip' | 'column' }) {
   const money = moneyOf(snapshot);
+  if (variant === 'column') return <TeamBudgetColumn snapshot={snapshot} money={money} />;
   return (
     <div className={clsx('grid gap-2', compact ? 'grid-cols-2 sm:grid-cols-3' : variant === 'strip' ? 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-6' : 'grid-cols-2 sm:grid-cols-3')}>
       {snapshot.teams.map((t) => {
@@ -187,6 +188,57 @@ export function TeamBudgetGrid({ snapshot, highlightTeamId, compact, variant = '
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * Projector side column: every team stacked vertically (two columns above six
+ * teams). Rows share the available height and never exceed a comfortable size,
+ * so 2 teams or 10 teams both fit without scrolling.
+ */
+function TeamBudgetColumn({ snapshot, money }: { snapshot: LiveSnapshot; money: (v: number | null | undefined) => string }) {
+  const n = snapshot.teams.length;
+  const cols = n > 6 ? 2 : 1;
+  const rows = Math.max(1, Math.ceil(n / cols));
+  const compact = n > 5 || (typeof window !== 'undefined' && window.innerHeight < 760);
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <div className="flex shrink-0 justify-between px-1 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">
+        <span>Teams</span>
+        <span>Purse left · squad</span>
+      </div>
+      <div className="grid min-h-0 flex-1 content-center gap-2" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 7.5rem))` }}>
+        {snapshot.teams.map((t) => {
+          const leading = snapshot.lot?.leadingTeamId === t.id;
+          return (
+            <div
+              key={t.id}
+              data-testid="team-budget"
+              className={clsx(
+                'relative flex min-h-0 min-w-0 flex-col justify-center overflow-hidden rounded-xl border py-1.5 pl-3.5 pr-3 transition-all duration-500',
+                leading ? 'border-gold-400/70 bg-gold-400/10 shadow-[0_0_28px_rgb(245_197_66/0.25)]' : 'border-white/[0.08] bg-white/[0.04]',
+              )}
+            >
+              <span className="absolute inset-y-0 left-0 w-1" style={{ background: t.primaryColor }} aria-hidden />
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <TeamChip team={t} size={compact ? 'sm' : 'md'} className="min-w-0" />
+                <span className="tabular shrink-0 text-sm font-extrabold text-white" title="Squad">
+                  {t.squadCount}/{t.maxSquadSize}
+                </span>
+              </div>
+              <div className="mt-0.5 flex min-w-0 items-baseline justify-between gap-2">
+                <span data-testid="team-remaining" className="tabular truncate font-extrabold text-white" style={{ fontSize: 'clamp(0.95rem, 2.2vh, 1.45rem)' }}>
+                  {t.remaining === null ? '—' : money(t.remaining)}
+                </span>
+                <span className={clsx('tabular shrink-0 text-[11px]', leading ? 'font-bold uppercase text-gold-300' : 'text-slate-400')}>
+                  {leading ? `Leading ${money(t.commitment)}` : t.maxBid !== null && cols === 1 ? `max ${money(t.maxBid)}` : ''}
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

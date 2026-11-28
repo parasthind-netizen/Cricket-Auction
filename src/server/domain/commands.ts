@@ -488,6 +488,35 @@ async function handleAdmin(h: HandlerCtx, cmd: AdminCommand): Promise<HandlerRes
       return { version: outcome.version!, data: { ...outcome } };
     }
 
+    case 'LOT_SELL': {
+      // "Mark sold": the auctioneer sells now to a team at a price. If that team is not already
+      // leading at that price, the price is first recorded as the final bid (every usual bid check:
+      // minimum, increments, budget, squad), then the lot settles — all in this one transaction.
+      if (!actor.userId) throw forbidden('Only a signed-in administrator can sell a player');
+      requireStatus(auction, ['LIVE', 'PAUSED'], 'sell a player');
+      const team = await tx.team.findFirst({ where: { id: cmd.teamId, auctionId: auction.id, archivedAt: null }, select: { id: true, name: true } });
+      if (!team) throw notFound('Team');
+      const lot = await getActiveLot(tx, auction, cmd.appearanceId);
+      if (lot.version !== cmd.expectedLotVersion) {
+        throw new AppError('STALE', 'The lot changed (a new bid may have arrived). Review and confirm again.', {
+          reason: 'STALE_VERSION',
+          details: { lotVersion: lot.version },
+        });
+      }
+      const alreadyLeading = lot.leadingTeamId === team.id && lot.highestAmount === cmd.amount;
+      if (!alreadyLeading) await placeBid(h, team.id, { appearanceId: lot.id, amount: cmd.amount, expectedLotVersion: lot.version }, 'ADMIN');
+      const outcome = await settleLot(tx, auction, lot.id, 'MANUAL', actor);
+      if (outcome.outcome !== 'SOLD') throw invalidState('The player could not be sold');
+      await writeAudit(tx, actor, {
+        action: 'lot.markSold',
+        auctionId: auction.id,
+        entityType: 'Appearance',
+        entityId: lot.id,
+        after: { ...outcome, team: team.name, recordedFinalBid: !alreadyLeading },
+      });
+      return { version: outcome.version!, data: { ...outcome } };
+    }
+
     case 'LOT_CANCEL': {
       requireStatus(auction, ['LIVE', 'PAUSED'], 'cancel a player');
       const lot = await getActiveLot(tx, auction, cmd.appearanceId);

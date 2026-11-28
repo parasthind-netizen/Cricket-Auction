@@ -135,6 +135,7 @@ Phones and laptops start **muted**, so the room does not echo. The projector is 
 4. While a player is live you can:
    - **+10s / +30s**: add time.
    - **Pause**: freezes the timer for everyone and blocks bids. **Resume** continues with exactly the time that was left.
+   - **Mark sold**: sell right now to a team you pick. The current leader is preselected at their bid; picking another team sells at the next bid (or type a higher price). It works even if no bid was recorded yet, with the same budget and squad checks as any bid.
    - **Close bidding & settle**: sells to the current leader now, or marks the player unsold if nobody bid. If a new bid arrives while you confirm, the server asks you to review again.
    - **Mark unsold**: always available. If there are bids, the highest bid is set aside: nobody buys the player and nobody is charged. The bids stay in the history and the audit log records your decision.
    - **Cancel lot**: requires a reason. No sale is made, bids are kept for the record, and you can put the player back in the queue.

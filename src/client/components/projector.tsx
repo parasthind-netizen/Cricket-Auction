@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { Clock, Pause, Trophy } from 'lucide-react';
 import type { LiveSnapshot, RostersPayload } from '@shared/types';
@@ -37,6 +37,7 @@ export function ProjectorView({ snapshot: s, remainingMs, conn, rosters, celebra
   const vh = useViewportHeight(preview ? 1080 : undefined);
   const avatarSize = Math.round(Math.max(110, Math.min(220, vh * 0.22)));
   const timerSize = Math.round(Math.max(96, Math.min(180, vh * 0.17)));
+  const sideTeams = s.display.showBudgets && !(showSquads || completed);
   return (
     <div className={clsx('stadium pitch-lines relative flex flex-col overflow-hidden text-white', preview ? 'h-full' : 'min-h-dvh lg:h-dvh')}>
       {s.auction.backgroundUrl && <BackgroundImage url={s.auction.backgroundUrl} dim={s.display.backgroundDim ?? 60} />}
@@ -64,8 +65,15 @@ export function ProjectorView({ snapshot: s, remainingMs, conn, rosters, celebra
         </div>
       </header>
 
-      {/* Main stage */}
-      <main className="relative z-10 flex min-h-0 flex-1 flex-col gap-3 p-3 sm:gap-4 sm:p-4 lg:p-5">
+      {/* Main stage. On large screens the teams sit in a column on the right. */}
+      <main
+        className={clsx(
+          'relative z-10 flex min-h-0 flex-1 flex-col gap-3 p-3 sm:gap-4 sm:p-4 lg:p-5',
+          sideTeams && 'lg:grid lg:grid-cols-[minmax(0,1fr)_var(--teams-col)] lg:grid-rows-[minmax(0,1fr)] lg:gap-5',
+        )}
+        style={sideTeams ? ({ '--teams-col': s.teams.length > 6 ? 'clamp(20rem, 30vw, 40rem)' : 'clamp(17rem, 22vw, 27rem)' } as CSSProperties) : undefined}
+      >
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 sm:gap-4">
         {s.auction.recoveryRequired || paused ? (
           <StatusScreen icon={<Pause className="size-16 text-amber-300" />} title="Auction paused" subtitle={s.auction.recoveryRequired ? 'A short technical pause — bidding resumes shortly.' : s.auction.pauseReason ?? 'Bidding will resume shortly.'}>
             {lot && <div className="mt-6"><PlayerCard lot={lot} money={money} /></div>}
@@ -78,25 +86,26 @@ export function ProjectorView({ snapshot: s, remainingMs, conn, rosters, celebra
         ) : showSquads || completed ? (
           <FinalSquads snapshot={s} rosters={rosters} />
         ) : lot ? (
-          <div className="grid min-h-0 flex-1 gap-3 sm:gap-4 lg:grid-cols-[1.35fr_1fr]">
-            <section className="glass flex min-h-0 min-w-0 flex-col justify-center overflow-hidden rounded-3xl p-5 md:p-7" aria-label="Current player">
+          // Player on top; price and timer underneath (teams have the right-hand column).
+          <div className="flex min-h-0 flex-1 flex-col gap-3 sm:gap-4">
+            <section className="glass flex min-h-0 min-w-0 flex-1 flex-col justify-center overflow-hidden rounded-3xl p-5 md:p-7" aria-label="Current player">
               <PlayerCard lot={lot} money={money} large avatarSize={avatarSize} />
             </section>
-            <section className="flex min-h-0 min-w-0 flex-col gap-3 sm:gap-4" aria-label="Bidding">
-              <div className={clsx('flex min-h-0 flex-1 flex-col items-center justify-center rounded-3xl p-5 text-center', leader ? 'glass ring-animated bg-gradient-to-b from-gold-400/15 to-transparent' : 'glass')}>
+            <section className="grid shrink-0 gap-3 sm:gap-4 md:grid-cols-[minmax(0,1fr)_auto]" aria-label="Bidding">
+              <div className={clsx('flex min-w-0 flex-col items-center justify-center rounded-3xl p-4 text-center lg:p-5', leader ? 'glass ring-animated bg-gradient-to-b from-gold-400/15 to-transparent' : 'glass')}>
                 <div className="text-xs font-bold uppercase tracking-[0.3em] text-slate-300 sm:text-sm">{lot.highestAmount !== null ? 'Highest bid' : 'Opening at base price'}</div>
-                <div className="tabular display mt-1 max-w-full font-black leading-none text-[clamp(2.75rem,11vh,8.5rem)]" aria-live="polite">
+                <div className="tabular display mt-1 max-w-full font-black leading-none text-[clamp(2.5rem,min(9vh,5.5vw),7.5rem)]" aria-live="polite">
                   <Bump value={lot.highestAmount}>
                     <span className="text-gold-shine">{money(lot.highestAmount ?? lot.basePrice)}</span>
                   </Bump>
                 </div>
-                <div className="mt-3 min-h-12">{leader ? <Bump value={leader.id}><TeamChip team={leader} size="lg" wrap /></Bump> : <span className="text-lg text-slate-400 sm:text-xl">Waiting for the first bid</span>}</div>
+                <div className="mt-2 min-h-10">{leader ? <Bump value={leader.id}><TeamChip team={leader} size={vh < 820 ? 'md' : 'lg'} wrap /></Bump> : <span className="text-lg text-slate-400 sm:text-xl">Waiting for the first bid</span>}</div>
                 <div className="mt-2 text-sm text-slate-400">{s.rules.allowJumpBids ? 'Next bid from' : 'Next bid'} {money(lot.nextBidAmount)} · {lot.bidCount} bids</div>
               </div>
               <div className="glass flex flex-wrap items-center justify-center gap-4 rounded-3xl p-3 sm:gap-6 sm:p-4">
                 <Countdown remainingMs={remainingMs} total={Math.max(s.rules.playerTimerSec, Math.ceil((lot.remainingMs ?? 0) / 1000))} status={lot.status} size={timerSize} />
                 {s.display.showRecentBids && lot.recentBids.length > 0 && (
-                  <ol className="space-y-1 text-left text-sm" aria-label="Recent bids">
+                  <ol className="hidden space-y-1 text-left text-sm sm:block lg:hidden xl:block" aria-label="Recent bids">
                     {lot.recentBids.slice(0, 5).map((b) => {
                       const t = s.teams.find((x) => x.id === b.teamId);
                       return (
@@ -127,11 +136,19 @@ export function ProjectorView({ snapshot: s, remainingMs, conn, rosters, celebra
           <StatusScreen icon={<StadiumArt className="w-72" />} title={status === 'LIVE' ? 'Next player coming up' : 'Welcome to the auction'} subtitle={status === 'LIVE' ? 'The auctioneer is selecting the next player.' : 'The auction will begin shortly. Grab a seat!'} />
         )}
 
-        {/* Never shrinks: budgets stay fully visible however tall the stage content is. */}
-        {s.display.showBudgets && !(showSquads || completed) && (
-          <div className="shrink-0">
-            <TeamBudgetGrid snapshot={s} variant="strip" />
-          </div>
+        </div>
+
+        {sideTeams && (
+          <>
+            {/* Large screens: every team in a column on the right. */}
+            <aside className="hidden min-h-0 min-w-0 flex-col lg:flex" aria-label="Team budgets">
+              <TeamBudgetGrid snapshot={s} variant="column" />
+            </aside>
+            {/* Phones and tablets: a strip under the stage that never shrinks. */}
+            <div className="shrink-0 lg:hidden">
+              <TeamBudgetGrid snapshot={s} variant="strip" />
+            </div>
+          </>
         )}
       </main>
 

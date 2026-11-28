@@ -103,7 +103,8 @@ function layoutProblems(page: Page, keySelectors: string[]) {
       }
       for (const t of bars) if (!(t.right <= b.left || t.left >= b.right || t.bottom <= b.top || t.top >= b.bottom)) problems.push(`${what}: covered by the display controls`);
     };
-    const cards = document.querySelectorAll('[data-testid="team-budget"]');
+    // Only the copy shown at this size (the strip on phones, the side column on large screens).
+    const cards = [...document.querySelectorAll<HTMLElement>('[data-testid="team-budget"]')].filter((c) => c.offsetParent !== null);
     if (cards.length === 0) problems.push('no team budget cards');
     for (const card of cards) {
       const name = card.querySelector('.truncate')?.textContent ?? 'team';
@@ -275,7 +276,7 @@ test('admin actions and bids reach every audience screen in real time', async ({
     },
     [...onScreens('Sold!'), { page: captain, text: 'Sold!' }],
   );
-  for (const s of screens) await expect(s.getByText('8,000 pts').first()).toBeVisible(); // Royal Rockets 10,000 − 2,000
+  for (const s of screens) await expect(s.getByText('8,000 pts').filter({ visible: true }).first()).toBeVisible(); // Royal Rockets 10,000 − 2,000
 
   // 9. Projector layout on common screen sizes: SOLD banner and every team's budget fully visible.
   await projector.setViewportSize({ width: 1270, height: 705 });
@@ -309,7 +310,7 @@ test('admin actions and bids reach every audience screen in real time', async ({
     },
     onScreens('Unsold', '[data-testid="result-banner"]'),
   );
-  for (const s of screens) await expect(s.getByTestId('team-budget').filter({ hasText: 'Valley Vipers' })).toContainText('10,000 pts');
+  for (const s of screens) await expect(s.getByTestId('team-budget').filter({ hasText: 'Valley Vipers', visible: true })).toContainText('10,000 pts');
 
   const row =(n: string, a: string, b: string, c: string) => `${n.padEnd(42)}${a.padStart(14)}${b.padStart(14)}${c.padStart(16)}`;
   const report = [

@@ -435,6 +435,43 @@ describe('settlement (criteria 7, 8)', () => {
     expect((await ctx.db.team.findMany({ where: { auctionId: f.auctionId } })).every((t) => t.spent === 0)).toBe(true);
   });
 
+  it('mark sold: sells straight to a chosen team, recording the final bid with the usual checks', async () => {
+    const f = await seedAuction(ctx, { teams: 3, budget: 1000 });
+    const sell = async (lotId: string, teamIdx: number, amount: number, expectedLotVersion?: number) =>
+      run(ctx, f.admin, f.auctionId, { type: 'LOT_SELL', appearanceId: lotId, teamId: f.teamIds[teamIdx]!, amount, expectedLotVersion: expectedLotVersion ?? (await lotState(ctx, lotId)).version });
+
+    // No bids yet: sold to team 2 at the base price in one step.
+    const lot1 = await startNext(ctx, f);
+    const base = (await lotState(ctx, lot1)).basePrice;
+    expect((await sell(lot1, 1, base)).ok).toBe(true);
+    expect(await lotState(ctx, lot1)).toMatchObject({ status: 'SOLD', leadingTeamId: f.teamIds[1], highestAmount: base, bidCount: 1 });
+    expect(await ctx.db.sale.findUniqueOrThrow({ where: { appearanceId: lot1 } })).toMatchObject({ teamId: f.teamIds[1], amount: base });
+    expect((await ctx.db.team.findUniqueOrThrow({ where: { id: f.teamIds[1] } })).spent).toBe(base);
+    expect((await ctx.db.auditLog.findFirstOrThrow({ where: { action: 'lot.markSold', entityId: lot1 } })).after).toMatchObject({ outcome: 'SOLD', recordedFinalBid: true });
+
+    // Current leader at their bid: sold without an extra bid.
+    const lot2 = await startNext(ctx, f);
+    await bidNext(ctx, f, f.captains[0]!, lot2);
+    const leading = await lotState(ctx, lot2);
+    expect((await sell(lot2, 0, leading.highestAmount!)).ok).toBe(true);
+    expect(await lotState(ctx, lot2)).toMatchObject({ status: 'SOLD', bidCount: 1, leadingTeamId: f.teamIds[0] });
+
+    // Rejections leave the lot live: below the next bid, over budget, stale confirmation.
+    const lot3 = await startNext(ctx, f);
+    await bidNext(ctx, f, f.captains[0]!, lot3);
+    const l3 = await lotState(ctx, lot3);
+    expect((await sell(lot3, 2, l3.highestAmount!)).error?.reason).toBe('STALE_AMOUNT');
+    expect((await sell(lot3, 2, 5000)).error?.reason).toBe('INSUFFICIENT_FUNDS');
+    expect((await sell(lot3, 2, l3.highestAmount! + 50, l3.version - 1)).error?.reason).toBe('STALE_VERSION');
+    expect((await lotState(ctx, lot3)).status).toBe('LIVE');
+
+    // While paused, only the current leader can be sold to (no new bids while paused).
+    await run(ctx, f.admin, f.auctionId, { type: 'AUCTION_PAUSE' });
+    expect((await sell(lot3, 2, l3.highestAmount! + 50)).error?.reason).toBe('AUCTION_PAUSED');
+    expect((await sell(lot3, 0, l3.highestAmount!)).ok).toBe(true);
+    expect((await lotState(ctx, lot3)).status).toBe('SOLD');
+  });
+
   it('cancel keeps bids and makes no purchase', async () => {
     const f = await seedAuction(ctx);
     const lotId = await startNext(ctx, f);
