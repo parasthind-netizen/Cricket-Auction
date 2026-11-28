@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
+import { isRevealHighlight } from '@shared/sync';
+import { RevealStage } from '../../components/reveal';
 import clsx from 'clsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
@@ -110,6 +112,7 @@ function CaptainLive() {
         else toast(`SOLD: ${String(e.data.playerName)} → ${team?.name ?? 'team'} (${money(Number(e.data.amount))})`);
       }
       if (e.kind === 'UNSOLD') toast(`${String(e.data.playerName)} went unsold`);
+      if (e.kind === 'REVEAL' && isRevealHighlight(e.data)) setCelebrate(`reveal:${String(e.data.step)}`);
     },
   });
   myTeamRef.current = live.myTeamId;
@@ -222,7 +225,11 @@ function BidTab({ s, live, remaining, celebrate }: { s: LiveSnapshot; live: Live
   if (!lot) {
     return (
       <div className="space-y-4">
-        {s.lastResult ? (
+        {s.reveal ? (
+          <div className="flex min-h-[70vh] flex-col">
+            <RevealStage snapshot={s} celebrate={celebrate === `reveal:${s.reveal.step}`} />
+          </div>
+        ) : s.lastResult ? (
           <ResultBanner result={s.lastResult} snapshot={s} celebrate={celebrate === s.lastResult.appearanceId} />
         ) : (
           <Card>

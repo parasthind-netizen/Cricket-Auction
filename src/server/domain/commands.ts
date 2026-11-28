@@ -16,6 +16,7 @@ import type { Auction } from '../generated/prisma/client';
 import { writeAudit } from './audit';
 import type { Actor, Ctx } from './context';
 import { freezeLot, nextQueuePosition, playerSnapshot, queueAppearance, settleLot, unfreezeLot } from './lots';
+import { buildRevealSlides } from './reveal';
 import { bidRulesOf, squadRulesOf, teamFundsOf } from './rules-of';
 import { dbNow, emitEvent, lockAppearanceRow, lockTeamRows, scheduleJob, settleJobKey, withAuctionTx } from './tx';
 
@@ -378,7 +379,7 @@ async function handleAdmin(h: HandlerCtx, cmd: AdminCommand): Promise<HandlerRes
       const now = await dbNow(tx);
       await tx.auction.update({
         where: { id: auction.id },
-        data: { status: 'COMPLETED', completedAt: now, onDeckAppearanceId: null, recoveryRequired: false, musicPlaying: false },
+        data: { status: 'COMPLETED', completedAt: now, onDeckAppearanceId: null, recoveryRequired: false, musicPlaying: false, revealStep: null },
       });
       await tx.job.updateMany({
         where: { auctionId: auction.id, status: 'PENDING' },
@@ -658,6 +659,21 @@ async function handleAdmin(h: HandlerCtx, cmd: AdminCommand): Promise<HandlerRes
       await tx.auction.update({ where: { id: auction.id }, data: { musicPlaying: cmd.playing, musicChangedAt: now } });
       const version = await emitEvent(tx, auction.id, 'MUSIC_CUE', { playing: cmd.playing }, actor.userId);
       return { version, data: { playing: cmd.playing } };
+    }
+
+    case 'RESULTS_REVEAL': {
+      requireStatus(auction, ['COMPLETED'], 'reveal results');
+      let data: Record<string, unknown> = { step: null };
+      if (cmd.step !== null) {
+        const slides = await buildRevealSlides(tx, auction, 'public');
+        const slide = slides[cmd.step];
+        if (!slide) throw invalidState(`There are ${slides.length} reveal slides (steps 0–${slides.length - 1})`);
+        // Only non-spoiler facts go in the event; the slide itself travels in each audience's snapshot.
+        data = { step: cmd.step, kind: slide.kind, rank: slide.kind === 'TEAM' ? slide.team.rank : null };
+      }
+      await tx.auction.update({ where: { id: auction.id }, data: { revealStep: cmd.step } });
+      const version = await emitEvent(tx, auction.id, 'RESULTS_REVEAL', data, actor.userId);
+      return { version, data };
     }
   }
 }

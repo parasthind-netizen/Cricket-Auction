@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { AlertTriangle, ArrowDown, ArrowUp, Ban, ChevronsRight, Clock, Copy, ExternalLink, Gavel, Music2, Pause, Play, Plus, RotateCcw, Shuffle, SkipForward, Square, Users } from 'lucide-react';
 import { RecordBidPanel } from './RecordBidPanel';
+import { RevealPanel } from './RevealPanel';
+import { isRevealHighlight } from '@shared/sync';
 import type { AnyCommand } from '@shared/schemas';
 import type { AdminSnapshot } from '@shared/types';
 import { ROLE_LABELS } from '@shared/types';
@@ -33,6 +35,7 @@ function LiveConsole({ auctionId }: { auctionId: string }) {
         toast.success(`SOLD: ${String(e.data.playerName)} to ${team?.name ?? 'team'} for ${moneyOf(snap)(Number(e.data.amount))}`);
       }
       if (e.kind === 'UNSOLD') toast(`${String(e.data.playerName)} unsold`);
+      if (e.kind === 'REVEAL' && isRevealHighlight(e.data)) setCelebrate(`reveal:${String(e.data.step)}`);
     },
   });
   const s = live.snapshot;
@@ -140,6 +143,8 @@ function LiveConsole({ auctionId }: { auctionId: string }) {
         </div>
       </Card>
 
+      {status === 'COMPLETED' && <RevealPanel s={s} run={run} canControl={canControl} />}
+
       <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
         {/* Stage */}
         <div className="min-w-0 space-y-5">
@@ -198,7 +203,7 @@ function LiveConsole({ auctionId }: { auctionId: string }) {
             <CardHeader title="Public display preview" subtitle="Exactly what the projector shows (scaled)." actions={<ProjectorLinkButtons auctionId={auctionId} />} />
             <div className="p-3">
               <ScaledPreview>
-                <ProjectorView snapshot={s} remainingMs={remaining} conn={live.conn} preview />
+                <ProjectorView snapshot={s} remainingMs={remaining} conn={live.conn} celebrate={celebrate} preview />
               </ScaledPreview>
             </div>
           </Card>

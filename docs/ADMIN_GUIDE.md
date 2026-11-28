@@ -178,6 +178,22 @@ A yellow **Recovery review required** banner appears. To recover:
 2. Click **End event** and confirm. Players never auctioned remain "pending" in the reports.
 3. The projector shows the completion screen. Viewers can open **Squads** if final squads are published.
 
+### Reveal the results
+
+Once the event has ended, **Live Control** shows a **Results reveal** panel. Each click shows the next result on the projector, every audience phone and every captain's phone at the same moment, with a build-up animation and sound:
+
+1. **The auction in numbers**: players sold, total spent, teams, highest bid.
+2. **Biggest bidding war**: the player with the most bids (other than the top buy).
+3. **Most expensive player**: the highest single sale.
+4. **Every team by squad value**, from last place up to **#1 (most valuable squad)**. Each shows the squad value, squad size (including a playing captain), star buy, budget left and the full squad.
+5. **Final standings**: all teams together, ranked.
+
+- Click **Start the results reveal**, then **Reveal next** for each step. A presenter clicker or the → / ← keys also work (Page Down / Page Up too).
+- **Back** returns to the previous slide; click any line in the list to jump to it; **Skip to final standings** or **Show final standings now** reveals everything at once.
+- **Stop reveal** takes it off the screens (the completion screen returns). You can start again at any time.
+- The list in the panel shows every result in advance. Only administrators receive it; viewers' screens only ever get the slide being shown, so nobody can peek ahead.
+- Squad value is the total paid for bought players. Teams with equal value share a rank. If you correct a sale after the event, the reveal updates automatically.
+
 ## 18. Reports and exports
 
 Go to **Reports**, choose a report and preview it. Then download **CSV** or **XLSX**, or click **All reports (XLSX)**.

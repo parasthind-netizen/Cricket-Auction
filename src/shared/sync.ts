@@ -13,7 +13,7 @@ import type { AuctionEventMessage, AuctionEventType, LiveSnapshot } from './type
 
 export const EFFECT_FRESH_MS = 6000;
 
-export type EffectKind = 'BID' | 'SOLD' | 'UNSOLD' | 'PLAYER_INTRO' | 'MUSIC_ON' | 'MUSIC_OFF' | 'CANCELLED' | 'PAUSED' | 'RESUMED';
+export type EffectKind = 'BID' | 'SOLD' | 'UNSOLD' | 'PLAYER_INTRO' | 'MUSIC_ON' | 'MUSIC_OFF' | 'CANCELLED' | 'PAUSED' | 'RESUMED' | 'REVEAL';
 
 export interface Effect {
   kind: EffectKind;
@@ -63,6 +63,8 @@ function effectFor(type: AuctionEventType, data: Record<string, unknown>): Effec
       return data.playing ? 'MUSIC_ON' : 'MUSIC_OFF';
     case 'RECOVERY_PAUSE':
       return 'PAUSED';
+    case 'RESULTS_REVEAL':
+      return data.step !== null && data.step !== undefined ? 'REVEAL' : null;
     case 'AUCTION_STATUS':
       return data.status === 'PAUSED' ? 'PAUSED' : data.status === 'LIVE' ? 'RESUMED' : null;
     default:
@@ -86,4 +88,9 @@ export function applyEvent<S extends LiveSnapshot>(state: SyncState<S>, msg: Auc
   if (msg.version > next.effectVersion && armed) next = { ...next, effectVersion: msg.version };
   next = { ...next, seen: unseen ? [...state.seen.slice(-200), msg.eventId] : state.seen };
   return { state: next, effect };
+}
+
+/** Results-reveal moments that get the big sound and confetti: the top buy, the #1 squad and the final standings. */
+export function isRevealHighlight(data: Record<string, unknown>): boolean {
+  return data.kind === 'TOP_BUY' || data.kind === 'STANDINGS' || (data.kind === 'TEAM' && data.rank === 1);
 }

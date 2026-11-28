@@ -288,6 +288,8 @@ model Auction {
   resultUntil            DateTime? @db.Timestamptz(3)
   musicPlaying           Boolean   @default(false)
   musicChangedAt         DateTime? @db.Timestamptz(3)
+  /// Results reveal after the event ends: index of the slide shown on live screens (null = not revealing).
+  revealStep             Int?
   pausedAt               DateTime? @db.Timestamptz(3)
   pauseReason            String?
   recoveryRequired       Boolean   @default(false)

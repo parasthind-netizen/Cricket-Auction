@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { isRevealHighlight } from '@shared/sync';
 import { useParams, useSearchParams } from 'react-router';
 import { Maximize, Minimize, Users, Volume2 } from 'lucide-react';
 import type { LiveSnapshot } from '@shared/types';
@@ -86,6 +87,7 @@ function LiveAudience({ auctionId, projector, onLost }: { auctionId: string; pro
     onEffect: (e) => {
       playEffect(e);
       if (e.kind === 'SOLD') setCelebrate(String(e.data.appearanceId));
+      if (e.kind === 'REVEAL' && isRevealHighlight(e.data)) setCelebrate(`reveal:${String(e.data.step)}`);
     },
   });
   const s = live.snapshot;

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { Effect } from '@shared/sync';
+import { isRevealHighlight, type Effect } from '@shared/sync';
 import type { LiveSnapshot } from '@shared/types';
 import { audio } from './audio';
 
@@ -18,6 +18,10 @@ export function playEffect(e: Effect) {
       break;
     case 'PLAYER_INTRO':
       audio.play('PLAYER_INTRO');
+      break;
+    case 'REVEAL':
+      // Each reveal gets a sting; the big moments get the SOLD fanfare.
+      audio.play(isRevealHighlight(e.data) ? 'SOLD' : 'PLAYER_INTRO');
       break;
     case 'MUSIC_ON':
       audio.setMusicWanted(true);

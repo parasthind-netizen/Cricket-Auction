@@ -64,6 +64,8 @@ export const adminCommandSchema = z.discriminatedUnion('type', [
     reason,
   }),
   z.object({ type: z.literal('MUSIC_CUE'), playing: z.boolean() }),
+  /** Results reveal after the event ends: show slide `step` on live screens, or null to stop. */
+  z.object({ type: z.literal('RESULTS_REVEAL'), step: z.number().int().min(0).max(1000).nullable() }),
 ]);
 
 export type AdminCommand = z.infer<typeof adminCommandSchema>;

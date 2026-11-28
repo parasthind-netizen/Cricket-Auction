@@ -12,7 +12,7 @@ import type { Ctx } from '../domain/context';
 import { buildSnapshot, type Audience } from '../domain/snapshot';
 import { roomFor, type Realtime } from './io';
 
-const PUBLIC_DATA_KEYS = new Set(['appearanceId', 'teamId', 'amount', 'sequence', 'extended', 'playerName', 'status', 'playing', 'requeued', 'roundNumber', 'basePrice', 'deadlineAt', 'addedSeconds', 'slot']);
+const PUBLIC_DATA_KEYS = new Set(['appearanceId', 'teamId', 'amount', 'sequence', 'extended', 'playerName', 'status', 'playing', 'requeued', 'roundNumber', 'basePrice', 'deadlineAt', 'addedSeconds', 'slot', 'step', 'kind', 'rank']);
 
 /** Event payloads sent to non-admin audiences are filtered through an allowlist too. */
 export function filterEventData(data: Record<string, unknown>, audience: Audience): Record<string, unknown> {

@@ -6,6 +6,7 @@ import { ROLE_LABELS } from '@shared/types';
 import { formatPoints } from '@shared/format';
 import { LogoMark, StadiumArt } from './brand';
 import { Avatar, Countdown, moneyOf, PlayerCard, ResultBanner, SalesTicker, TeamBudgetGrid, TeamChip } from './live-widgets';
+import { RevealStage } from './reveal';
 import { Bump } from './ui';
 import type { ConnState } from '../lib/live';
 
@@ -70,6 +71,8 @@ export function ProjectorView({ snapshot: s, remainingMs, conn, rosters, celebra
             {lot && <div className="mt-6"><PlayerCard lot={lot} money={money} /></div>}
             {lot && <div className="mt-4 text-2xl">Current bid <span className="tabular font-black text-gold-300">{lot.highestAmount !== null ? money(lot.highestAmount) : '—'}</span> {leader && <TeamChip team={leader} />}</div>}
           </StatusScreen>
+        ) : completed && s.reveal && !showSquads ? (
+          <RevealStage snapshot={s} celebrate={celebrate === `reveal:${s.reveal.step}`} />
         ) : completed && !showSquads ? (
           <StatusScreen icon={<Trophy className="size-16 text-gold-300" />} title="Auction complete" subtitle={`${s.progress.sold} players sold. Thank you for joining!`} />
         ) : showSquads || completed ? (

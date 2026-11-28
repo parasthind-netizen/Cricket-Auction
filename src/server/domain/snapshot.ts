@@ -20,6 +20,7 @@ import { AUDIO_SLOTS } from '@shared/types';
 import { Prisma } from '../db';
 import { notFound } from '../errors';
 import type { Ctx } from './context';
+import { buildRevealSlides, revealOutline } from './reveal';
 import { audioOf, bidRulesOf, displayOf, squadRulesOf, teamFundsOf, themeOf } from './rules-of';
 import { toDate } from './tx';
 
@@ -140,6 +141,11 @@ export async function buildSnapshot(ctx: Ctx, auctionId: string, audience: Audie
         };
       });
 
+      // Results reveal (completed events only). Public audiences get just the current slide.
+      const completed = auction.status === 'COMPLETED';
+      const revealSlides = completed && (auction.revealStep !== null || isAdmin) ? await buildRevealSlides(tx, auction, audience) : [];
+      const revealSlide = auction.revealStep !== null ? revealSlides[auction.revealStep] : undefined;
+
       const base: LiveSnapshot = {
         auctionId,
         version: auction.version,
@@ -216,6 +222,7 @@ export async function buildSnapshot(ctx: Ctx, auctionId: string, audience: Audie
         recentSales: recentSales.map((s) => ({ playerName: s.playerName, teamId: s.teamId, amount: s.amount, at: s.createdAt.toISOString() })),
         display,
         audio: { ...audioOf(auction.audio), slots },
+        reveal: completed && revealSlide ? { step: auction.revealStep!, total: revealSlides.length, slide: revealSlide } : null,
       };
 
       if (!isAdmin) return base;
@@ -264,6 +271,7 @@ export async function buildSnapshot(ctx: Ctx, auctionId: string, audience: Audie
           at: s.createdAt.toISOString(),
           reversed: !!s.reversedAt,
         })),
+        revealOutline: revealOutline(revealSlides, (id) => teamName.get(id) ?? 'Team'),
       };
       return admin;
     },

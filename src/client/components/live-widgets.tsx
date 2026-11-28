@@ -258,7 +258,7 @@ export function ResultBanner({ result, snapshot, celebrate, fitHeight }: { resul
   );
 }
 
-function Confetti({ colors }: { colors: string[] }) {
+export function Confetti({ colors }: { colors: string[] }) {
   const pieces = Array.from({ length: 48 }, (_, i) => i);
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>

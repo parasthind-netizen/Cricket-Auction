@@ -186,6 +186,54 @@ export interface LiveSnapshot {
   recentSales: SaleTickerItem[];
   display: DisplaySettings;
   audio: AudioSettings & { slots: AudioSlotState[] };
+  /** Results reveal after the event ends: only the slide currently shown (never the ones still to come). */
+  reveal: RevealState | null;
+}
+
+// ---------------------------------------------------------------------------
+// Results reveal (after the event ends; the admin steps through the slides)
+// ---------------------------------------------------------------------------
+
+export interface RevealPlayer {
+  name: string;
+  role: PlayerRole | null;
+  photoUrl: string | null;
+}
+
+export interface RevealTeam {
+  teamId: string;
+  /** 1 = most valuable squad. Teams with equal squad value share a rank. */
+  rank: number;
+  /** Total paid for bought players (non-reversed sales). */
+  squadValue: number;
+  /** Squad size including a playing captain. */
+  squadCount: number;
+  /** Budget left; null when budgets are hidden from the audience. */
+  remaining: number | null;
+  topBuy: { playerName: string; amount: number } | null;
+  players: Array<{ name: string; role: PlayerRole | null; amount: number; isCaptain: boolean }>;
+}
+
+export type RevealSlide =
+  | { kind: 'INTRO'; playersSold: number; unsold: number; totalSpent: number; teamCount: number; highestSale: number | null }
+  | { kind: 'BIDDING_WAR'; player: RevealPlayer; teamId: string; amount: number; bidCount: number; basePrice: number }
+  | { kind: 'TOP_BUY'; player: RevealPlayer; teamId: string; amount: number; basePrice: number }
+  | { kind: 'TEAM'; teamCount: number; team: RevealTeam }
+  | { kind: 'STANDINGS'; teams: RevealTeam[] };
+
+export type RevealKind = RevealSlide['kind'];
+
+export interface RevealState {
+  step: number;
+  total: number;
+  slide: RevealSlide;
+}
+
+/** Admin-only list of every slide (with spoilers) for the reveal controls. */
+export interface RevealOutlineItem {
+  step: number;
+  kind: RevealKind;
+  label: string;
 }
 
 export interface RosterPlayer {
@@ -247,6 +295,8 @@ export interface AdminSnapshot extends LiveSnapshot {
   recoveryAt: string | null;
   recoveryReason: string | null;
   completedSales: Array<{ saleId: string; playerName: string; teamName: string; amount: number; at: string; reversed: boolean }>;
+  /** Every reveal slide in order (empty until the event is completed). */
+  revealOutline: RevealOutlineItem[];
 }
 
 export type AuctionEventType =
@@ -266,7 +316,8 @@ export type AuctionEventType =
   | 'SALE_REVERSED'
   | 'MUSIC_CUE'
   | 'RECOVERY_PAUSE'
-  | 'AUDIO_UPDATED';
+  | 'AUDIO_UPDATED'
+  | 'RESULTS_REVEAL';
 
 export interface AuctionEventMessage<S extends LiveSnapshot = LiveSnapshot> {
   auctionId: string;

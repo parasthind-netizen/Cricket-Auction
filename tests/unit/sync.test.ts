@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyEvent, applySnapshot, initialSync } from '../../src/shared/sync';
+import { applyEvent, applySnapshot, initialSync, isRevealHighlight } from '../../src/shared/sync';
 import type { AuctionEventMessage, LiveSnapshot } from '../../src/shared/types';
 import { redactUrl } from '../../src/server/logger';
 import { sanitizeForAudit } from '../../src/server/domain/audit';
@@ -58,6 +58,18 @@ describe('redaction', () => {
     expect(redactUrl('/api/auth/reset/abcdefghijklmnop')).toBe('/api/auth/reset/[REDACTED]');
     expect(redactUrl('/x?token=secret&a=1')).toBe('/x?token=[REDACTED]&a=1');
   });
+  it('plays a reveal effect for a fresh reveal step, but not for stopping or a replayed snapshot', () => {
+    const reveal = (eventId: number, version: number, data: Record<string, unknown>) => ({ ...msg(eventId, version, 'RESULTS_REVEAL'), data });
+    const s = applySnapshot(initialSync(), snap(10));
+    const r = applyEvent(s, reveal(11, 11, { step: 5, kind: 'TEAM', rank: 1 }));
+    expect(r.effect?.kind).toBe('REVEAL');
+    expect(isRevealHighlight(r.effect!.data)).toBe(true);
+    expect(isRevealHighlight({ step: 3, kind: 'TEAM', rank: 3 })).toBe(false);
+    expect(applyEvent(r.state, reveal(12, 12, { step: null })).effect).toBeNull();
+    // A reconnect snapshot that already includes the step stays silent.
+    expect(applyEvent(applySnapshot(s, snap(11)), reveal(11, 11, { step: 5, kind: 'TEAM', rank: 1 })).effect).toBeNull();
+  });
+
   it('strips secrets from audit snapshots', () => {
     expect(sanitizeForAudit({ name: 'x', passwordHash: 'h', nested: { tokenHash: 't', ok: 1 } })).toEqual({ name: 'x', passwordHash: '[redacted]', nested: { tokenHash: '[redacted]', ok: 1 } });
   });
