@@ -103,6 +103,7 @@ test('full live auction flow across admin, captains and projector', async ({ bro
   await expect(projector.getByText('Alpha Arrows').first()).toBeVisible();
   await expect(c1.getByText('You are the highest bidder')).toBeVisible();
   await expect(c1.getByTestId('bid-button')).toBeDisabled();
+  await c1.screenshot({ path: test.info().outputPath('captain-laptop-leading.png') });
 
   const bid2 = c2.getByTestId('bid-button');
   await expect(bid2).toHaveText(/Bid 150 pts/);

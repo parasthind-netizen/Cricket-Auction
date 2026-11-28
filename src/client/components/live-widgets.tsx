@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Pause, Volume2, VolumeX, Wifi, WifiOff, Loader2, Square } from 'lucide-react';
 import { formatCountdown, formatPoints, initials } from '@shared/format';
 import type { CurrencyMode, LiveSnapshot, LotResult, PlayerRole, PublicLot, PublicTeam } from '@shared/types';
@@ -202,6 +202,14 @@ function TeamBudgetColumn({ snapshot, money }: { snapshot: LiveSnapshot; money: 
   const cols = n > 6 ? 2 : 1;
   const rows = Math.max(1, Math.ceil(n / cols));
   const compact = n > 5 || (typeof window !== 'undefined' && window.innerHeight < 760);
+  const lot = snapshot.lot;
+  // During a lot the team that bid last rises to the top (the leader), then the
+  // other teams that bid on this player (most recent first), then everyone else.
+  const lastBid = new Map<string, { sequence: number; amount: number }>();
+  for (const b of lot?.recentBids ?? []) if (!lastBid.has(b.teamId)) lastBid.set(b.teamId, { sequence: b.sequence, amount: b.amount });
+  const rank = (t: PublicTeam) => (lot && t.id === lot.leadingTeamId ? Number.MAX_SAFE_INTEGER : (lastBid.get(t.id)?.sequence ?? -1));
+  const ordered = lot ? snapshot.teams.map((t, i) => ({ t, i })).sort((a, b) => rank(b.t) - rank(a.t) || a.i - b.i).map((x) => x.t) : snapshot.teams;
+  const flip = useFlip(ordered.map((t) => t.id).join('|'));
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="flex shrink-0 justify-between px-1 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">
@@ -209,15 +217,18 @@ function TeamBudgetColumn({ snapshot, money }: { snapshot: LiveSnapshot; money: 
         <span>Purse left · squad</span>
       </div>
       <div className="grid min-h-0 flex-1 content-center gap-2" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 7.5rem))` }}>
-        {snapshot.teams.map((t) => {
-          const leading = snapshot.lot?.leadingTeamId === t.id;
+        {ordered.map((t) => {
+          const leading = !!lot && lot.leadingTeamId === t.id;
+          const bid = leading ? lot.highestAmount : (lastBid.get(t.id)?.amount ?? null);
           return (
             <div
               key={t.id}
+              ref={flip(t.id)}
               data-testid="team-budget"
+              data-leading={leading || undefined}
               className={clsx(
-                'relative flex min-h-0 min-w-0 flex-col justify-center overflow-hidden rounded-xl border py-1.5 pl-3.5 pr-3 transition-all duration-500',
-                leading ? 'border-gold-400/70 bg-gold-400/10 shadow-[0_0_28px_rgb(245_197_66/0.25)]' : 'border-white/[0.08] bg-white/[0.04]',
+                'relative flex min-h-0 min-w-0 flex-col justify-center overflow-hidden rounded-xl border py-1.5 pl-3.5 pr-3 transition-[background-color,border-color,box-shadow] duration-500',
+                leading ? 'border-gold-400/80 bg-gold-400/15 shadow-[0_0_32px_rgb(245_197_66/0.3)]' : 'border-white/[0.08] bg-white/[0.04]',
               )}
             >
               <span className="absolute inset-y-0 left-0 w-1" style={{ background: t.primaryColor }} aria-hidden />
@@ -227,20 +238,62 @@ function TeamBudgetColumn({ snapshot, money }: { snapshot: LiveSnapshot; money: 
                   {t.squadCount}/{t.maxSquadSize}
                 </span>
               </div>
-              <div className="mt-0.5 flex min-w-0 items-baseline justify-between gap-2">
-                <span data-testid="team-remaining" className="tabular truncate font-extrabold text-white" style={{ fontSize: 'clamp(0.95rem, 2.2vh, 1.45rem)' }}>
-                  {t.remaining === null ? '—' : money(t.remaining)}
-                </span>
-                <span className={clsx('tabular shrink-0 text-[11px]', leading ? 'font-bold uppercase text-gold-300' : 'text-slate-400')}>
-                  {leading ? `Leading ${money(t.commitment)}` : t.maxBid !== null && cols === 1 ? `max ${money(t.maxBid)}` : ''}
-                </span>
-              </div>
+              {leading && bid !== null ? (
+                // The bidding team: its bid in gold, with what it has left alongside.
+                <div className="mt-0.5 flex min-w-0 items-baseline justify-between gap-2">
+                  <span key={bid} className="bump tabular truncate font-black text-gold-300" style={{ fontSize: 'clamp(1rem, 2.4vh, 1.6rem)' }}>
+                    Bid {money(bid)}
+                  </span>
+                  <span className="tabular shrink-0 text-xs text-slate-200">
+                    <span data-testid="team-remaining" className="font-bold">{t.remaining === null ? '—' : money(t.remaining)}</span> left
+                  </span>
+                </div>
+              ) : (
+                <div className="mt-0.5 flex min-w-0 items-baseline justify-between gap-2">
+                  <span data-testid="team-remaining" className="tabular truncate font-extrabold text-white" style={{ fontSize: 'clamp(0.95rem, 2.2vh, 1.45rem)' }}>
+                    {t.remaining === null ? '—' : money(t.remaining)}
+                  </span>
+                  <span className="tabular shrink-0 text-[11px] text-slate-400">
+                    {bid !== null ? `last bid ${money(bid)}` : t.maxBid !== null && cols === 1 ? `max ${money(t.maxBid)}` : ''}
+                  </span>
+                </div>
+              )}
             </div>
           );
         })}
       </div>
     </div>
   );
+}
+
+/**
+ * FLIP animation for a reordered list: when the order key changes, each item
+ * slides from where it was to where it is now. Respects reduced motion.
+ */
+function useFlip(orderKey: string) {
+  const nodes = useRef(new Map<string, HTMLElement>());
+  const last = useRef<{ key: string; rects: Map<string, DOMRect> }>({ key: orderKey, rects: new Map() });
+  useLayoutEffect(() => {
+    const rects = new Map<string, DOMRect>();
+    for (const [id, el] of nodes.current) rects.set(id, el.getBoundingClientRect());
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('reduced-motion');
+    if (last.current.key !== orderKey && !reduce) {
+      for (const [id, el] of nodes.current) {
+        const before = last.current.rects.get(id);
+        const after = rects.get(id);
+        if (!before || !after) continue;
+        const dx = before.left - after.left;
+        const dy = before.top - after.top;
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+        el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }], { duration: 600, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+      }
+    }
+    last.current = { key: orderKey, rects };
+  });
+  return (id: string) => (el: HTMLElement | null) => {
+    if (el) nodes.current.set(id, el);
+    else nodes.current.delete(id);
+  };
 }
 
 export function SalesTicker({ snapshot }: { snapshot: LiveSnapshot }) {

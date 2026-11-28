@@ -252,6 +252,7 @@ test('admin actions and bids reach every audience screen in real time', async ({
   for (const s of screens) await expect(s.getByText('Coastal Chargers').first()).toBeVisible();
 
   // 5. Captain bids 2,000 from the phone (jump bid)
+  await captain.getByRole('button', { name: '+ Custom amount' }).click();
   await captain.getByLabel('Other bid amount').fill('2000');
   await expect(captain.getByTestId('bid-button')).toHaveText(/Bid 2,000 pts/);
   await step('Captain bids 2,000 from phone', () => captain.getByTestId('bid-button').click(), onScreens('2,000 pts', amount));
