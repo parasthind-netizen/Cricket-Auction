@@ -13,6 +13,21 @@ if [[ -n "${GHCR_TOKEN:-}" ]]; then
   echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin >/dev/null
 fi
 
+# Free disk space first. Each release is a new ~250 MB image, and a full disk made
+# the pull fail with "no space left on device". `image prune -a` only removes images
+# no container uses, so the running release (needed for rollback) and the DB stay.
+free_space() { df -h / | awk 'NR==2 {print $4 " free of " $2}'; }
+echo "disk before cleanup: $(free_space)"
+docker image prune -af >/dev/null || true
+docker builder prune -af >/dev/null 2>&1 || true
+echo "disk after cleanup: $(free_space)"
+avail_kb=$(df -Pk / | awk 'NR==2 {print $4}')
+if (( avail_kb < 1000000 )); then
+  echo "NOT ENOUGH DISK SPACE: $(free_space). Need about 1 GB for the new image and a backup."
+  echo "Check: docker system df; du -sh /opt/cricket/backups; then re-run this job."
+  exit 1
+fi
+
 # Pre-deploy backup (only if the DB is already running).
 if docker compose ps --status running --services 2>/dev/null | grep -qx db; then
   mkdir -p backups
