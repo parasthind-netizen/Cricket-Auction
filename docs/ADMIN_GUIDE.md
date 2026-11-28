@@ -66,11 +66,22 @@ You can also **Add player**, **Edit**, **Archive** and **Export** from this page
 
 ## 6. Create captains
 
-1. Go to **Captains → Add captain**, then enter the display name and a username.
-2. A **temporary password is shown once**. Copy it and hand it over privately. The captain must choose a new password at first sign-in.
+1. Go to **Captains → Add captain** and enter the captain's **name** and **email**. The **login ID** defaults to the email address (you can change it).
+2. If email is set up (see *Set up email* below), leave **Email the login details** on and click **Create & email login**. The captain receives a welcome email with their login ID, temporary password and the link to the auction app. If the email fails, the screen says why and shows the password so you can share it yourself.
+3. The **temporary password is also shown once** on screen. The captain must choose a new password at first sign-in.
 3. Assign the captain to a team, either with the **Team in selected event** dropdown or on the Teams page.
-4. **Reset link** creates a one-time link, valid for 24 hours, if a captain forgets their password.
-5. **Sign out** ends all of a captain's sessions. **Deactivate** blocks the account. Both take effect on live screens immediately.
+4. **Email login** sends a captain a fresh temporary password with their login ID and the app link (for example if they lost the first email). Their old password stops working only once the email has actually been sent.
+5. **Reset link** creates a one-time link, valid for 24 hours, if a captain forgets their password.
+6. **Sign out** ends all of a captain's sessions. **Deactivate** blocks the account. Both take effect on live screens immediately.
+
+### Set up email (SMTP)
+
+**Settings → Email (SMTP)** holds the mailbox that sends login details. It starts filled in for the company Google Workspace mailbox (`smtp.gmail.com`, port 587, `nishtha.arora@techsarasolutions.com`); you only add the password.
+
+1. For Google Workspace / Gmail, create an **App Password** for the mailbox (Google Account → Security → 2-Step Verification → App passwords) and paste it into **SMTP password / app password**. The normal account password does not work.
+2. Switch on **Send emails** and click **Save email settings**. The password is stored encrypted and never shown again (leave the field blank to keep it).
+3. Under **Send a test email**, type any address and click **Send test email**. A green message means it worked; otherwise the message says what to fix (wrong app password, wrong host/port, SSL setting).
+4. Port 587 uses STARTTLS (leave **Use SSL/TLS from the start** off); port 465 needs it on. Microsoft 365 uses `smtp.office365.com`, port 587.
 
 ## 7. Set the bidding rules
 
@@ -219,8 +230,9 @@ Go to **Reports**, choose a report and preview it. Then download **CSV** or **XL
 
 ## What captains see
 
-- Their team, remaining purse, squad size, the current player's card, the current bid, the leader, the countdown and recent bids.
-- One big button showing the amount they will bid, for example **"Bid 250 pts"**. With jump bids on (the default), quick buttons above it offer higher amounts (e.g. **250 / 300 / 400 / 500**) and an **Other amount** box; amounts must be in steps of the increment and within their budget. Turn jump bids off in Auctions → Bidding & budget rules if you want fixed steps only. When bidding is not possible the button is disabled, with the reason underneath:
+- Their team, remaining purse and squad size; the current player; and one status card that says in plain words what is happening (**You're the highest bidder**, **You've been outbid — bid X to take the lead**, **Opening bid**, **Bidding is paused**) with the current price, the countdown and the last few bids.
+- On phones the bid controls stay at the bottom of the screen (thumb reach); on laptops the bidding sits on the left and every team's purse on the right.
+- One big button showing the amount they will bid, for example **"Bid 250 pts"**. With jump bids on (the default), quick buttons above it offer higher amounts (e.g. **250 / 300 / 400 / 500**) and **+ Custom amount** opens a box for any other amount; amounts must be in steps of the increment and within their budget. Turn jump bids off in Auctions → Bidding & budget rules if you want fixed steps only. When bidding is not possible the button is disabled, with the reason underneath:
 
 | Reason shown under the button | When |
 |---|---|

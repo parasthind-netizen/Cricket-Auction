@@ -1,13 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { Copy, KeyRound, LogOut, Plus, Trash2, UserCheck, UserX } from 'lucide-react';
+import { Copy, KeyRound, LogOut, Mail, Plus, Trash2, UserCheck, UserX } from 'lucide-react';
 import { PRIMARY_ADMIN_USERNAME } from '@shared/accounts';
 import { useAuth } from '../../lib/auth';
 import { formatDateTime } from '@shared/format';
 import { api, errorMessage } from '../../lib/api';
 import type { TeamRow, UserRow } from '../../lib/admin-types';
-import { Badge, Button, Card, ConfirmButton, EmptyState, ErrorNote, Field, InfoNote, Input, LoadingBlock, Modal, PageHeader, Select, Table, Td, Th } from '../../components/ui';
+import { Badge, Button, Card, ConfirmButton, EmptyState, ErrorNote, Field, InfoNote, Input, LoadingBlock, Modal, PageHeader, Select, Table, Td, Th, Toggle } from '../../components/ui';
+import { useEmailSettings } from './EmailSettings';
 import { useSelectedAuction } from './AdminApp';
 
 async function copy(text: string, label = 'Copied') {
@@ -104,6 +105,21 @@ export function UsersManager({ role }: { role: 'ADMIN' | 'CAPTAIN' }) {
                             setSecret({ title: `Password reset link for ${u.displayName}`, value: r.url, note: 'Valid for 24 hours, one use. Share it privately (chat or in person). Using it signs out all existing sessions.' });
                           } catch (e) { toast.error(errorMessage(e)); }
                         }}>Reset link</Button>
+                        {role === 'CAPTAIN' && u.isActive && (u.email || looksLikeEmail(u.username)) && (
+                          <ConfirmButton
+                            size="sm"
+                            buttonVariant="ghost"
+                            variant="primary"
+                            icon={<Mail className="size-4" />}
+                            ariaLabel={`Email login to ${u.displayName}`}
+                            title={`Email ${u.displayName} their login?`}
+                            description={`Sends a new temporary password, their login ID (${u.username}) and the app link to ${u.email ?? u.username}. Their current password stops working once the email has been sent.`}
+                            confirmLabel="Send email"
+                            onConfirm={() => act(() => api.post(`/api/admin/users/${u.id}/email-login`), `Login emailed to ${u.email ?? u.username}`)}
+                          >
+                            <span className="hidden xl:inline">Email login</span>
+                          </ConfirmButton>
+                        )}
                         <ConfirmButton size="sm" buttonVariant="ghost" icon={<LogOut className="size-4" />} title={`Sign out ${u.displayName} everywhere?`} description="All their sessions and live connections end now." confirmLabel="Sign out"
                           onConfirm={() => act(() => api.post(`/api/admin/users/${u.id}/revoke-sessions`), 'Sessions revoked')}>Sign out</ConfirmButton>
                         {u.isActive ? (
@@ -136,31 +152,97 @@ export function UsersManager({ role }: { role: 'ADMIN' | 'CAPTAIN' }) {
           </Table>
         )}
       </Card>
-      {creating && <CreateUserDialog role={role} onClose={() => setCreating(false)} onCreated={(r) => { refresh(); setCreating(false); if (r.temporaryPassword) setSecret({ title: `Temporary password for ${r.user.displayName}`, value: r.temporaryPassword, note: `Username: ${r.user.username}. Shown once only. They must choose a new password at first sign-in.` }); }} />}
+      {creating && (
+        <CreateUserDialog
+          role={role}
+          onClose={() => setCreating(false)}
+          onCreated={(r) => {
+            refresh();
+            setCreating(false);
+            if (r.email?.sent) toast.success(`Login details emailed to ${r.email.to}`);
+            if (r.temporaryPassword) {
+              const emailNote = r.email ? (r.email.sent ? `Emailed to ${r.email.to} with the app link. ` : `The email was NOT sent: ${r.email.error} Share these details yourself. `) : '';
+              setSecret({ title: r.email && !r.email.sent ? `Email failed — temporary password for ${r.user.displayName}` : `Temporary password for ${r.user.displayName}`, value: r.temporaryPassword, note: `${emailNote}Login ID: ${r.user.username}. Shown once only. They choose a new password at first sign-in.` });
+            }
+          }}
+        />
+      )}
       {secret && <SecretReveal {...secret} onClose={() => setSecret(null)} />}
     </>
   );
 }
 
-function CreateUserDialog({ role, onClose, onCreated }: { role: 'ADMIN' | 'CAPTAIN'; onClose: () => void; onCreated: (r: { user: UserRow; temporaryPassword?: string }) => void }) {
-  const [username, setUsername] = useState('');
+type CreatedUser = { user: UserRow; temporaryPassword?: string; email?: { sent: boolean; to?: string; error?: string } };
+
+const looksLikeEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+
+function CreateUserDialog({ role, onClose, onCreated }: { role: 'ADMIN' | 'CAPTAIN'; onClose: () => void; onCreated: (r: CreatedUser) => void }) {
+  const emailSettings = useEmailSettings();
+  const mailOn = !!emailSettings.data?.enabled;
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
+  const [usernameTouched, setUsernameTouched] = useState(false);
+  const [sendLoginEmail, setSendLoginEmail] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const captain = role === 'CAPTAIN';
+  const willEmail = captain && mailOn && sendLoginEmail && looksLikeEmail(email);
   return (
-    <Modal open onOpenChange={(o) => !o && onClose()} title={`Add ${role === 'ADMIN' ? 'administrator' : 'captain'}`} description="A temporary password is generated and shown once."
-      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" loading={busy} disabled={!username || !displayName} onClick={async () => {
-        setBusy(true);
-        setError(null);
-        try {
-          onCreated(await api.post('/api/admin/users', { username, displayName, email, role }));
-        } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
-      }}>Create account</Button></>}>
+    <Modal
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`Add ${captain ? 'captain' : 'administrator'}`}
+      description={captain ? 'A temporary password is created. The captain can get it by email together with the app link.' : 'A temporary password is generated and shown once.'}
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button
+            variant="primary"
+            loading={busy}
+            disabled={!username || !displayName || (captain && sendLoginEmail && mailOn && !looksLikeEmail(email))}
+            onClick={async () => {
+              setBusy(true);
+              setError(null);
+              try {
+                onCreated(await api.post<CreatedUser>('/api/admin/users', { username, displayName, email, role, sendLoginEmail: willEmail }));
+              } catch (e) {
+                setError(errorMessage(e));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {willEmail ? 'Create & email login' : 'Create account'}
+          </Button>
+        </>
+      }
+    >
       <div className="space-y-4">
-        <Field label="Display name" htmlFor="ud"><Input id="ud" value={displayName} onChange={(e) => setDisplayName(e.target.value)} /></Field>
-        <Field label="Username" htmlFor="uu" hint="Lowercase letters, digits, @, dot, dash or underscore. An email address works."><Input id="uu" value={username} onChange={(e) => setUsername(e.target.value.toLowerCase())} autoComplete="off" /></Field>
-        <Field label="Email (optional, not used for sending)" htmlFor="ue"><Input id="ue" type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+        <Field label="Name" htmlFor="ud"><Input id="ud" value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="e.g. Rahul Sharma" /></Field>
+        <Field label={captain ? 'Email' : 'Email (optional)'} htmlFor="ue" hint={captain ? 'Login details are sent here.' : undefined}>
+          <Input
+            id="ue"
+            type="email"
+            value={email}
+            onChange={(e) => {
+              const v = e.target.value.trim();
+              setEmail(v);
+              if (!usernameTouched) setUsername(v.toLowerCase());
+            }}
+            placeholder="name@techsarasolutions.com"
+          />
+        </Field>
+        <Field label="Login ID" htmlFor="uu" hint="What they type to sign in. Defaults to the email address.">
+          <Input id="uu" value={username} onChange={(e) => { setUsernameTouched(true); setUsername(e.target.value.toLowerCase()); }} autoComplete="off" />
+        </Field>
+        {captain && (
+          mailOn ? (
+            <Toggle checked={sendLoginEmail} onChange={setSendLoginEmail} label="Email the login details" description="Sends the login ID, temporary password and the auction app link with a short welcome message." />
+          ) : (
+            <InfoNote tone="sky">To email login details automatically, set up email in Settings → Email (SMTP). You can still copy the password after creating the account.</InfoNote>
+          )
+        )}
         {error && <ErrorNote>{error}</ErrorNote>}
       </div>
     </Modal>

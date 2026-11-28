@@ -7,6 +7,7 @@ import { api, errorMessage } from '../../lib/api';
 import { usePrefs } from '../../lib/prefs';
 import { Badge, Button, Card, CardHeader, Field, InfoNote, Input, LoadingBlock, PageHeader, Table, Td, Th, Toggle } from '../../components/ui';
 import { UsersManager } from './Captains';
+import { EmailSettingsCard } from './EmailSettings';
 import { SystemHealth } from './Overview';
 
 interface AppSettings {
@@ -114,6 +115,7 @@ export default function SettingsPage() {
             <Toggle checked={prefs.reducedMotion} onChange={(v) => setPrefs({ reducedMotion: v })} label="Reduce motion on this device" description="The system 'reduce motion' setting is always respected as well." />
           </div>
         </Card>
+        <EmailSettingsCard />
       </div>
       <h2 className="mb-3 mt-8 text-xl font-bold text-white">Administrators</h2>
       <UsersManager role="ADMIN" />

@@ -67,6 +67,8 @@ Edit `.env`:
 
 The app refuses to start in production if `APP_BASE_URL` is not https, `APP_ENCRYPTION_KEY` is missing or `COOKIE_SECURE` is false (Compose sets these from `DOMAIN`).
 
+**Email.** SMTP for captain login emails is configured by the admin in **Settings → Email** (stored in the database; the password is encrypted with `APP_ENCRYPTION_KEY`, so keep that key stable or the admin must re-enter the SMTP password). The server needs outbound access to the mail server (for Google Workspace: `smtp.gmail.com` on port 587). AWS blocks port 25 by default; 587 and 465 are open. `MAIL_TRANSPORT` must stay unset or `smtp` in production (`log` is for tests only and is refused). The links in emails use `APP_BASE_URL`.
+
 Build, migrate and start:
 
 ```bash

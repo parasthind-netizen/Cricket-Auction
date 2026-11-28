@@ -42,7 +42,8 @@ import {
 import { budgetSummary, buildReport, finalSquads, REPORT_KINDS, type ReportKind } from '../../services/reports';
 import { toCsv, toXlsx, type Sheet } from '../../services/spreadsheet';
 import { archiveTeam, createTeam, listTeams, setTeamLogo, teamsFromTemplates, templateSchema, updateTeam } from '../../services/teams';
-import { createUser, deleteUser, issueResetLink, listUsers, updateUser } from '../../services/users';
+import { createUser, deleteUser, emailNewCaptainLogin, issueResetLink, listUsers, updateUser } from '../../services/users';
+import { getEmailSettings, sendCaptainLoginEmail, sendTestEmail, updateEmailSettings } from '../../services/email';
 import { revokeUserSessions } from '../../auth/sessions';
 import { getStorage } from '../../storage/storage';
 import { actorOf, body, requireUser } from '../middleware';
@@ -84,9 +85,20 @@ export function adminRouter(ctx: Ctx, realtime: RealtimeInfo) {
   };
 
   // --- Application settings ---------------------------------------------------
+  // General settings never include the SMTP fields (the password especially); see /settings/email.
+  const settingsDto = ({ smtpEnabled: _e, smtpHost: _h, smtpPort: _p, smtpSecure: _s, smtpUser: _u, smtpPasswordEnc: _pw, smtpFrom: _f, ...rest }: Awaited<ReturnType<typeof ctx.db.appSettings.upsert>>) => rest;
   r.get('/settings', async (_req, res) => {
     const s = await ctx.db.appSettings.upsert({ where: { id: 1 }, create: { id: 1 }, update: {} });
-    res.json(s);
+    res.json(settingsDto(s));
+  });
+  r.get('/settings/email', async (_req, res) => {
+    res.json(await getEmailSettings(ctx));
+  });
+  r.put('/settings/email', async (req, res) => {
+    res.json(await updateEmailSettings(ctx, actorOf(req), req.body));
+  });
+  r.post('/settings/email/test', async (req, res) => {
+    res.json(await sendTestEmail(ctx, actorOf(req), req.body?.to));
   });
   r.put('/settings', async (req, res) => {
     const data = body(
@@ -100,10 +112,10 @@ export function adminRouter(ctx: Ctx, realtime: RealtimeInfo) {
     );
     const before = await ctx.db.appSettings.upsert({ where: { id: 1 }, create: { id: 1 }, update: {} });
     const s = await ctx.db.appSettings.update({ where: { id: 1 }, data });
-    await writeAudit(ctx.db, actorOf(req), { action: 'settings.update', entityType: 'AppSettings', before, after: data });
+    await writeAudit(ctx.db, actorOf(req), { action: 'settings.update', entityType: 'AppSettings', before: settingsDto(before), after: data });
     const open = await ctx.db.auction.findMany({ where: { status: { notIn: ['ARCHIVED'] } }, select: { id: true } });
     for (const a of open) await withAuctionTx(ctx, a.id, (tx) => emitEvent(tx, a.id, 'AUCTION_UPDATED', { app: true }, actorOf(req).userId));
-    res.json(s);
+    res.json(settingsDto(s));
   });
   r.post('/settings/company-logo', upload.single('file'), async (req, res) => {
     if (!req.file) throw new AppError('VALIDATION', 'Choose an image to upload');
@@ -141,7 +153,22 @@ export function adminRouter(ctx: Ctx, realtime: RealtimeInfo) {
     res.json(await listUsers(ctx, role));
   });
   r.post('/users', async (req, res) => {
-    res.status(201).json(await createUser(ctx, actorOf(req), req.body));
+    const actor = actorOf(req);
+    const created = await createUser(ctx, actor, req.body);
+    // Captains can get their login ID, temporary password and the app link by email.
+    // The account is created either way; if the email fails the admin sees why and the password.
+    let email: { sent: boolean; to?: string; error?: string } | undefined;
+    if (req.body?.sendLoginEmail === true && created.user.role === 'CAPTAIN' && created.temporaryPassword) {
+      try {
+        email = { sent: true, ...(await sendCaptainLoginEmail(ctx, actor, created.user.id, created.temporaryPassword)) };
+      } catch (err) {
+        email = { sent: false, error: err instanceof AppError ? err.message : 'The email could not be sent' };
+      }
+    }
+    res.status(201).json({ ...created, email });
+  });
+  r.post('/users/:id/email-login', async (req, res) => {
+    res.json(await emailNewCaptainLogin(ctx, actorOf(req), String(req.params.id)));
   });
   r.patch('/users/:id', async (req, res) => {
     res.json(await updateUser(ctx, actorOf(req), String(req.params.id), req.body));

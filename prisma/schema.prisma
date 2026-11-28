@@ -136,6 +136,15 @@ model AppSettings {
   backgroundId    String?
   defaultTimezone String   @default("Asia/Kolkata")
   sessionHours    Int      @default(12)
+  /// Outgoing email (SMTP) for captain login details and test mails. The password is
+  /// AES-256-GCM encrypted with APP_ENCRYPTION_KEY and never returned by the API.
+  smtpEnabled     Boolean  @default(false)
+  smtpHost        String?
+  smtpPort        Int      @default(587)
+  smtpSecure      Boolean  @default(false)
+  smtpUser        String?
+  smtpPasswordEnc String?
+  smtpFrom        String?
   updatedAt       DateTime @updatedAt @db.Timestamptz(3)
 }
 

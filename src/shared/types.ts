@@ -343,6 +343,7 @@ export type ErrorCode =
   | 'IDEMPOTENCY_MISMATCH'
   | 'RATE_LIMITED'
   | 'PIN_REQUIRED'
+  | 'EMAIL_FAILED'
   | 'INTERNAL';
 
 export type BidRejectReason =

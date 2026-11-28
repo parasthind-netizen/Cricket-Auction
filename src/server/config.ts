@@ -37,6 +37,8 @@ const envSchema = z.object({
   RECOVERY_MIN_RESUME_SEC: z.coerce.number().int().min(1).max(120).default(10),
   APP_VERSION: z.string().default('dev'),
   INSTANCE_ID: z.string().optional(),
+  /** smtp = send for real; log = capture in memory (tests/local only, refused in production). */
+  MAIL_TRANSPORT: z.enum(['smtp', 'log']).default('smtp'),
 });
 
 export type AppConfig = ReturnType<typeof loadConfig>;
@@ -69,6 +71,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     if (baseUrl.protocol !== 'https:') problems.push('APP_BASE_URL must use https:// in production.');
     if (!cookieSecure) problems.push('COOKIE_SECURE cannot be false in production.');
     if (/placeholder|changeme/i.test(e.DATABASE_URL)) problems.push('DATABASE_URL still contains a placeholder.');
+    if (e.MAIL_TRANSPORT !== 'smtp') problems.push('MAIL_TRANSPORT must be smtp in production.');
   }
   if (problems.length) throw new Error(`Invalid production configuration:\n  - ${problems.join('\n  - ')}`);
 
@@ -107,5 +110,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     recoveryMinResumeSec: e.RECOVERY_MIN_RESUME_SEC,
     appVersion: e.APP_VERSION,
     instanceId: e.INSTANCE_ID,
+    mailTransport: e.MAIL_TRANSPORT,
   };
 }

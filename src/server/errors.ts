@@ -14,6 +14,7 @@ const STATUS: Record<ErrorCode, number> = {
   IDEMPOTENCY_MISMATCH: 422,
   RATE_LIMITED: 429,
   PIN_REQUIRED: 401,
+  EMAIL_FAILED: 502,
   INTERNAL: 500,
 };
 

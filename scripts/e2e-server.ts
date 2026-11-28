@@ -30,6 +30,8 @@ Object.assign(process.env, {
   UPLOAD_DIR: './.data/e2e-uploads',
   LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn',
   PORT: String(port),
+  // Browser tests never send real email: messages are captured in memory.
+  MAIL_TRANSPORT: 'log',
 });
 await seedDemo(databaseUrl, (m) => console.log(`[seed] ${m}`));
 

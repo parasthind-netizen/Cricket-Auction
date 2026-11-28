@@ -10,6 +10,7 @@ import { writeAudit } from '../domain/audit';
 import type { Actor, Ctx } from '../domain/context';
 import { emitEvent, withAuctionTx } from '../domain/tx';
 import { bus } from '../realtime/bus';
+import { sendCaptainLoginEmail } from './email';
 
 export const createUserSchema = z.object({
   username: usernameSchema,
@@ -148,4 +149,22 @@ export async function deleteUser(ctx: Ctx, actor: Actor, userId: string) {
   });
   bus.emitTyped('user-sessions-revoked', { userId });
   for (const t of user.captainOfTeams) bus.emitTyped('captain-access-changed', { auctionId: t.auctionId, userIds: [userId] });
+}
+
+/**
+ * Email a captain a fresh temporary password with their login ID and the app
+ * link. The email goes out first; only if it was sent is the password changed
+ * (and old sessions signed out), so a failed email never locks the captain out.
+ */
+export async function emailNewCaptainLogin(ctx: Ctx, actor: Actor, userId: string) {
+  const user = await ctx.db.user.findUnique({ where: { id: userId } });
+  if (!user) throw notFound('User');
+  if (user.role !== 'CAPTAIN') throw validation('Login emails are for captain accounts');
+  if (!user.isActive) throw validation(`${user.displayName} is deactivated. Reactivate the account first.`);
+  const password = temporaryPassword();
+  const sent = await sendCaptainLoginEmail(ctx, actor, user.id, password);
+  await ctx.db.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(password), mustChangePassword: true } });
+  await revokeUserSessions(ctx.db, user.id, 'new login emailed');
+  await writeAudit(ctx.db, actor, { action: 'user.emailNewLogin', entityType: 'User', entityId: user.id, after: { to: sent.to } });
+  return sent;
 }
