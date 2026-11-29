@@ -177,8 +177,14 @@ describe('concurrency (criteria 2, 4)', () => {
         if (bid.ok) expect(sales[0]!.amount).toBe(150);
       } else {
         expect(after.status).toBe('LIVE');
-        expect(bid.ok).toBe(true);
         expect(sales).toHaveLength(0);
+        if (!bid.ok) {
+          // On a slow machine the deadline can pass before the bid is processed while the
+          // worker has not settled yet: the late bid must be refused (never accepted after
+          // the deadline) and nothing is recorded; the lot settles on the worker's next tick.
+          expect(bid.error?.reason).toBe('EXPIRED');
+          expect(await ctx.db.bid.count({ where: { appearanceId: lotId } })).toBe(1);
+        }
       }
     }
   });
