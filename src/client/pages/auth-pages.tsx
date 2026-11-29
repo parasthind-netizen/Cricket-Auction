@@ -17,11 +17,11 @@ function AuthShell({ children, title, subtitle }: { children: React.ReactNode; t
           <Wordmark />
         </div>
         <Card className="page-enter p-6 shadow-[0_30px_80px_-20px_rgb(16_185_129/0.25)] sm:p-7">
-          <h1 className="text-cream-100 text-2xl font-extrabold">{title}</h1>
+          <h1 className="text-gradient text-2xl font-extrabold">{title}</h1>
           {subtitle && <p className="mt-1 text-sm text-slate-400">{subtitle}</p>}
           <div className="mt-5">{children}</div>
         </Card>
-        <p className="mt-4 text-center text-xs text-slate-500">Internal office event using virtual auction points. Not affiliated with any professional league.</p>
+        <p className="mt-4 text-center text-xs text-slate-500">Internal office event · virtual auction points only · not affiliated with any professional league</p>
       </div>
     </main>
   );
@@ -56,11 +56,11 @@ export function LoginPage() {
       )}
       <div className="mt-5 border-t border-white/10 pt-4 text-center text-sm">
         {mode === 'captain' ? (
-          <button type="button" className="font-semibold text-slate-300 hover:text-cream-100 hover:underline" onClick={() => setMode('admin')}>
+          <button type="button" className="font-semibold text-slate-300 hover:text-white hover:underline" onClick={() => setMode('admin')}>
             Organiser? Sign in with password
           </button>
         ) : (
-          <button type="button" className="font-semibold text-cream-300 hover:underline" onClick={() => setMode('captain')}>
+          <button type="button" className="font-semibold text-emerald-300 hover:underline" onClick={() => setMode('captain')}>
             Captain? Sign in with your email
           </button>
         )}
@@ -157,7 +157,7 @@ function CaptainCodeLogin({ onSignedIn }: { onSignedIn: (m: MeResponse) => void 
       noValidate
     >
       <p className="text-sm text-slate-300">
-        We sent a 6-digit code to <b className="break-all text-cream-100">{email.trim()}</b>. It works once and expires in 10 minutes. Check spam if you don't see it.
+        We sent a 6-digit code to <b className="break-all text-white">{email.trim()}</b>. It works once and expires in 10 minutes. Check spam if you don't see it.
       </p>
       <Input
         aria-label="6-digit code"
@@ -172,7 +172,7 @@ function CaptainCodeLogin({ onSignedIn }: { onSignedIn: (m: MeResponse) => void 
           setCode(v);
           if (v.length === 6) void verify(v);
         }}
-        className="tabular h-16 text-center text-3xl font-bold"
+        className="tabular h-16 text-center text-3xl font-bold tracking-[0.5em]"
         autoFocus
       />
       {error && <ErrorNote>{error}</ErrorNote>}
@@ -180,12 +180,12 @@ function CaptainCodeLogin({ onSignedIn }: { onSignedIn: (m: MeResponse) => void 
         Sign in
       </Button>
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <button type="button" className="font-semibold text-cream-300 hover:underline disabled:cursor-not-allowed disabled:text-slate-500 disabled:no-underline" disabled={wait > 0 || busy} onClick={() => void send()}>
+        <button type="button" className="font-semibold text-emerald-300 hover:underline disabled:cursor-not-allowed disabled:text-slate-500 disabled:no-underline" disabled={wait > 0 || busy} onClick={() => void send()}>
           {wait > 0 ? `Resend code in ${wait}s` : 'Resend code'}
         </button>
         <button
           type="button"
-          className="text-slate-400 hover:text-cream-100 hover:underline"
+          className="text-slate-400 hover:text-white hover:underline"
           onClick={() => {
             setStep('email');
             setError(null);
@@ -260,7 +260,7 @@ export function LinkLoginPage() {
       {error ? (
         <div className="space-y-4">
           <ErrorNote>{error}</ErrorNote>
-          <Link to="/login" className="font-semibold text-cream-300 hover:underline">
+          <Link to="/login" className="font-semibold text-emerald-300 hover:underline">
             Sign in with your email instead
           </Link>
         </div>
@@ -315,7 +315,7 @@ export function ChangePasswordPage() {
           Save password
         </Button>
         {!me?.user.mustChangePassword && (
-          <Link to="/" className="block text-center text-sm text-slate-400 hover:text-cream-100">
+          <Link to="/" className="block text-center text-sm text-slate-400 hover:text-white">
             Cancel
           </Link>
         )}
@@ -362,7 +362,7 @@ export function ResetPasswordPage() {
       {invalid ? (
         <div className="space-y-4">
           <ErrorNote>{invalid}</ErrorNote>
-          <Link to="/login" className="text-sm text-cream-300 hover:underline">
+          <Link to="/login" className="text-sm text-emerald-300 hover:underline">
             Back to sign in
           </Link>
         </div>
@@ -387,7 +387,7 @@ export function ResetPasswordPage() {
 export function NotFoundPage() {
   return (
     <AuthShell title="Page not found" subtitle="That page does not exist or the link has expired.">
-      <Link to="/" className="text-sm font-semibold text-cream-300 hover:underline">
+      <Link to="/" className="text-sm font-semibold text-emerald-300 hover:underline">
         Go to the start page
       </Link>
     </AuthShell>

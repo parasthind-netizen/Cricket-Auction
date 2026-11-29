@@ -77,7 +77,7 @@ export default function PlayersPage() {
             {list.data?.departments.map((d) => <option key={d} value={d}>{d}</option>)}
           </Select>
           <label className="flex items-center gap-2 text-sm text-slate-300">
-            <input type="checkbox" className="size-4 accent-cream-500" checked={archived} onChange={(e) => { setArchived(e.target.checked); setPage(1); }} /> Archived only
+            <input type="checkbox" className="size-4 accent-emerald-500" checked={archived} onChange={(e) => { setArchived(e.target.checked); setPage(1); }} /> Archived only
           </label>
           <span className="ml-auto self-center text-sm text-slate-400">{list.data?.total ?? 0} players</span>
         </div>
@@ -107,11 +107,11 @@ export default function PlayersPage() {
                     <div className="flex items-center gap-3">
                       <Avatar name={p.fullName} photoUrl={p.photoId ? `/media/${p.photoId}` : null} role={p.role} size={36} />
                       <div>
-                        <div className="font-semibold text-cream-100">{p.fullName}</div>
+                        <div className="font-semibold text-white">{p.fullName}</div>
                         {p.category && <Badge tone="gold">{p.category}</Badge>}
                         <div className="text-xs text-slate-400 md:hidden">
-                          {p.employeeId}, {ROLE_LABELS[p.role]}
-                          {p.department ? `, ${p.department}` : ''}
+                          {p.employeeId} · {ROLE_LABELS[p.role]}
+                          {p.department ? ` · ${p.department}` : ''}
                         </div>
                       </div>
                     </div>
@@ -271,7 +271,7 @@ function PhotoDialog({ player, onClose, onSaved }: { player: Player; onClose: ()
       {!src ? (
         <div className="flex flex-col items-center gap-4">
           <Avatar name={player.fullName} photoUrl={player.photoId ? `/media/${player.photoId}` : null} role={player.role} size={140} />
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-cream-500 px-4 py-2 text-sm font-bold text-board-950 hover:bg-cream-400">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-bold text-navy-950 hover:bg-emerald-400">
             <ImagePlus className="size-4" /> {player.photoId ? 'Choose a replacement' : 'Choose a photo'}
             <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => {
               const f = e.target.files?.[0];
@@ -284,7 +284,7 @@ function PhotoDialog({ player, onClose, onSaved }: { player: Player; onClose: ()
           <div className="relative h-72 overflow-hidden rounded-xl bg-black">
             <Cropper image={src} crop={crop} zoom={zoom} aspect={1} cropShape="round" onCropChange={setCrop} onZoomChange={setZoom} onCropComplete={onComplete} />
           </div>
-          <Field label="Zoom" htmlFor="zoom"><input id="zoom" type="range" min={1} max={3} step={0.05} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="accent-cream-400" /></Field>
+          <Field label="Zoom" htmlFor="zoom"><input id="zoom" type="range" min={1} max={3} step={0.05} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} className="accent-emerald-400" /></Field>
         </div>
       )}
     </Modal>
@@ -339,9 +339,9 @@ function ImportDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenCha
       {!preview ? (
         <div className="space-y-4">
           <InfoNote>Columns: employee_id, full_name, department, email, role (Batsman / Bowler / All-rounder / Wicketkeeper), batting_style, bowling_style, profile, availability, default_base_price, category.</InfoNote>
-          <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-white/15 px-6 py-10 text-center hover:border-cream-400/60">
-            <Upload className="size-8 text-cream-400" />
-            <span className="font-semibold text-cream-100">{busy ? 'Reading file…' : 'Choose a CSV or XLSX file'}</span>
+          <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-white/15 px-6 py-10 text-center hover:border-emerald-400/60">
+            <Upload className="size-8 text-emerald-400" />
+            <span className="font-semibold text-white">{busy ? 'Reading file…' : 'Choose a CSV or XLSX file'}</span>
             <input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" disabled={busy} onChange={async (e) => {
               const f = e.target.files?.[0];
               e.target.value = '';
@@ -371,7 +371,7 @@ function ImportDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenCha
             <div className="max-h-48 overflow-y-auto rounded-lg border border-rose-400/30 bg-rose-500/5 p-3 text-sm">
               <p className="mb-2 font-semibold text-rose-200">Fix these rows and upload again:</p>
               <ul className="space-y-1 text-rose-100">
-                {preview.errors.map((e, i) => <li key={i}>Row {e.row}{e.field ? `, ${e.field}` : ''}: {e.message}</li>)}
+                {preview.errors.map((e, i) => <li key={i}>Row {e.row}{e.field ? ` · ${e.field}` : ''}: {e.message}</li>)}
               </ul>
             </div>
           )}

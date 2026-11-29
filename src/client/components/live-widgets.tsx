@@ -16,12 +16,11 @@ export function moneyOf(s: LiveSnapshot | null) {
   return (v: number | null | undefined) => formatPoints(v ?? null, s?.auction.currencyMode, s?.auction.inrPerPoint);
 }
 
-// Flat painted colours per role, chosen to sit on scoreboard green.
 const ROLE_COLORS: Record<PlayerRole, string> = {
-  BATSMAN: 'bg-[#2f5d77]',
-  BOWLER: 'bg-[#8b3a2e]',
-  ALL_ROUNDER: 'bg-board-500',
-  WICKETKEEPER: 'bg-straw-500',
+  BATSMAN: 'from-sky-500 to-blue-700',
+  BOWLER: 'from-rose-500 to-red-700',
+  ALL_ROUNDER: 'from-emerald-500 to-teal-700',
+  WICKETKEEPER: 'from-amber-400 to-orange-600',
 };
 
 export function Avatar({ name, photoUrl, role, size = 48, className }: { name: string; photoUrl?: string | null; role?: PlayerRole; size?: number; className?: string }) {
@@ -32,7 +31,7 @@ export function Avatar({ name, photoUrl, role, size = 48, className }: { name: s
     return <img src={photoUrl} alt="" width={size} height={size} onError={() => setFailed(true)} className={clsx('shrink-0 rounded-full object-cover ring-2 ring-white/20', className)} style={style} />;
   }
   return (
-    <div className={clsx('display flex shrink-0 items-center justify-center rounded-full font-black text-cream-100 ring-2 ring-cream-300/20', ROLE_COLORS[role ?? 'ALL_ROUNDER'], className)} style={style} aria-hidden>
+    <div className={clsx('flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br font-black text-white ring-2 ring-white/20', ROLE_COLORS[role ?? 'ALL_ROUNDER'], className)} style={style} aria-hidden>
       {initials(name)}
     </div>
   );
@@ -57,7 +56,7 @@ export function TeamChip({ team, size = 'md', className, wrap }: { team: Pick<Pu
 
 export function ConnectionPill({ conn, synced }: { conn: ConnState; synced: boolean }) {
   const map: Record<ConnState, { label: string; cls: string; icon: React.ReactNode }> = {
-    live: { label: synced ? 'Live' : 'Syncing', cls: 'bg-cream-500/15 text-cream-300 ring-cream-400/40', icon: <Wifi className="size-3.5" /> },
+    live: { label: synced ? 'Live' : 'Syncing', cls: 'bg-emerald-500/15 text-emerald-300 ring-emerald-400/40', icon: <Wifi className="size-3.5" /> },
     connecting: { label: 'Connecting', cls: 'bg-sky-500/15 text-sky-300 ring-sky-400/40', icon: <Loader2 className="size-3.5 animate-spin" /> },
     reconnecting: { label: 'Reconnecting', cls: 'bg-amber-500/15 text-amber-300 ring-amber-400/40', icon: <Loader2 className="size-3.5 animate-spin" /> },
     offline: { label: 'Offline', cls: 'bg-rose-500/15 text-rose-300 ring-rose-400/40', icon: <WifiOff className="size-3.5" /> },
@@ -95,14 +94,14 @@ export function Countdown({ remainingMs, total, status, size = 160, tick = true 
   const r = 44;
   const c = 2 * Math.PI * r;
   return (
-    <div className={clsx('relative shrink-0 rounded-full', urgent && '', status === 'LIVE' && !urgent && '')} style={{ width: size, height: size }} role="timer" aria-label={status === 'PAUSED' ? 'Paused' : `${secs ?? 0} seconds remaining`}>
+    <div className={clsx('relative shrink-0 rounded-full', urgent && 'shadow-[0_0_40px_rgb(244_63_94/0.35)]', status === 'LIVE' && !urgent && 'shadow-[0_0_32px_rgb(16_185_129/0.18)]')} style={{ width: size, height: size }} role="timer" aria-label={status === 'PAUSED' ? 'Paused' : `${secs ?? 0} seconds remaining`}>
       <svg viewBox="0 0 100 100" className="size-full -rotate-90">
         <circle cx="50" cy="50" r={r} stroke="rgb(255 255 255 / 0.1)" strokeWidth="8" fill="none" />
         <circle
           cx="50"
           cy="50"
           r={r}
-          stroke={status === 'PAUSED' ? '#c8a24e' : urgent ? '#cf4136' : '#f1e6c8'}
+          stroke={status === 'PAUSED' ? '#f59e0b' : urgent ? '#f43f5e' : '#10b981'}
           strokeWidth="8"
           strokeLinecap="round"
           fill="none"
@@ -120,7 +119,7 @@ export function Countdown({ remainingMs, total, status, size = 160, tick = true 
             </span>
           </>
         ) : (
-          <span className={clsx('tabular display font-black leading-none', urgent ? 'text-rose-300' : 'text-cream-100')} style={{ fontSize: size * fitScale(formatCountdown(remainingMs)) }}>
+          <span className={clsx('tabular display font-black leading-none', urgent ? 'text-rose-300' : 'text-white')} style={{ fontSize: size * fitScale(formatCountdown(remainingMs)) }}>
             {formatCountdown(remainingMs)}
           </span>
         )}
@@ -130,24 +129,24 @@ export function Countdown({ remainingMs, total, status, size = 160, tick = true 
 }
 
 export function RoleBadge({ role }: { role: PlayerRole }) {
-  return <span className={clsx('inline-flex rounded-full px-3 py-1 text-xs font-black text-cream-100', ROLE_COLORS[role])}>{ROLE_LABELS[role]}</span>;
+  return <span className={clsx('inline-flex rounded-full bg-gradient-to-r px-3 py-1 text-xs font-black uppercase tracking-wider text-white', ROLE_COLORS[role])}>{ROLE_LABELS[role]}</span>;
 }
 
 export function PlayerCard({ lot, money, large, avatarSize }: { lot: Pick<PublicLot, 'playerName' | 'role' | 'department' | 'photoUrl' | 'battingStyle' | 'bowlingStyle' | 'profile' | 'basePrice' | 'category'>; money: (v: number) => string; large?: boolean; avatarSize?: number }) {
   return (
     <div className={clsx('flex items-center gap-4 sm:gap-5', large && 'flex-col text-center lg:flex-row lg:text-left')}>
-      <Avatar name={lot.playerName} photoUrl={lot.photoUrl} role={lot.role} size={avatarSize ?? (large ? 220 : 88)} className={large ? 'ring-4 ring-straw-400/60' : ''} />
+      <Avatar name={lot.playerName} photoUrl={lot.photoUrl} role={lot.role} size={avatarSize ?? (large ? 220 : 88)} className={large ? 'ring-4 ring-gold-400/60 shadow-[0_0_50px_rgb(245_197_66/0.25)]' : 'shadow-[0_0_30px_rgb(56_189_248/0.15)]'} />
       <div className="min-w-0 space-y-1.5 sm:space-y-2">
         <div className="flex flex-wrap items-center gap-2" style={{ justifyContent: large ? 'inherit' : undefined }}>
           <RoleBadge role={lot.role} />
-          {lot.category && <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold text-straw-300">{lot.category}</span>}
+          {lot.category && <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold text-gold-300">{lot.category}</span>}
         </div>
-        <h2 className={clsx('display break-words font-black uppercase leading-none text-cream-100', large ? 'text-[clamp(2rem,6.2vh,4.25rem)]' : 'text-xl sm:text-2xl')}>{lot.playerName}</h2>
+        <h2 className={clsx('display break-words font-black uppercase leading-none text-white', large ? 'text-[clamp(2rem,6.2vh,4.25rem)]' : 'text-xl sm:text-2xl')}>{lot.playerName}</h2>
         {lot.department && <p className={clsx('font-semibold text-slate-300', large ? 'text-xl' : 'text-sm')}>{lot.department}</p>}
-        <p className={clsx('text-slate-400', large ? 'text-lg' : 'text-sm')}>{[lot.battingStyle, lot.bowlingStyle].filter(Boolean).join(', ')}</p>
+        <p className={clsx('text-slate-400', large ? 'text-lg' : 'text-sm')}>{[lot.battingStyle, lot.bowlingStyle].filter(Boolean).join(' · ')}</p>
         {lot.profile && <p className={clsx('italic text-slate-300', large ? 'text-lg' : 'text-sm')}>“{lot.profile}”</p>}
         <p className={clsx('font-semibold text-slate-300', large ? 'text-xl' : 'text-sm')}>
-          Base price <span className="tabular font-black text-straw-300">{money(lot.basePrice)}</span>
+          Base price <span className="tabular font-black text-gold-300">{money(lot.basePrice)}</span>
         </p>
       </div>
     </div>
@@ -167,25 +166,25 @@ export function TeamBudgetGrid({ snapshot, highlightTeamId, compact, variant = '
             data-testid="team-budget"
             className={clsx(
               'relative min-w-0 overflow-hidden rounded-xl border px-3 py-2 transition-all duration-500',
-              leading ? 'border-straw-400/70 bg-straw-400/10' : highlightTeamId === t.id ? 'border-cream-400/50 bg-cream-500/10' : 'border-white/[0.08] bg-white/[0.03]',
+              leading ? 'border-gold-400/70 bg-gold-400/10 shadow-[0_0_28px_rgb(245_197_66/0.25)]' : highlightTeamId === t.id ? 'border-emerald-400/50 bg-emerald-500/10' : 'border-white/[0.08] bg-white/[0.03]',
             )}
           >
             <span className="absolute inset-x-0 top-0 h-0.5 opacity-80" style={{ background: `linear-gradient(90deg, ${t.primaryColor}, transparent)` }} aria-hidden />
             <TeamChip team={t} size="sm" />
             <div className="mt-1.5 flex items-end justify-between gap-2">
               <div className="min-w-0">
-                <div className="text-xs text-slate-400">Remaining</div>
-                <div data-testid="team-remaining" className="tabular truncate text-sm font-extrabold text-cream-100 sm:text-base">{t.remaining === null ? '—' : money(t.remaining)}</div>
+                <div className="text-[10px] uppercase tracking-wide text-slate-400">Remaining</div>
+                <div data-testid="team-remaining" className="tabular truncate text-sm font-extrabold text-white sm:text-base">{t.remaining === null ? '—' : money(t.remaining)}</div>
               </div>
               <div className="text-right">
-                <div className="text-xs text-slate-400">Squad</div>
-                <div className="tabular text-base font-extrabold text-cream-100">
+                <div className="text-[10px] uppercase tracking-wide text-slate-400">Squad</div>
+                <div className="tabular text-base font-extrabold text-white">
                   {t.squadCount}/{t.maxSquadSize}
                 </div>
               </div>
             </div>
             {t.maxBid !== null && !compact && <div className="tabular mt-0.5 text-[11px] text-slate-400">Max bid {money(t.maxBid)}</div>}
-            {leading && <div className="mt-1 text-xs font-bold text-straw-300">Leading at {money(t.commitment)}</div>}
+            {leading && <div className="mt-1 text-[11px] font-bold uppercase text-gold-300">Leading · {money(t.commitment)} committed</div>}
           </div>
         );
       })}
@@ -213,9 +212,9 @@ function TeamBudgetColumn({ snapshot, money }: { snapshot: LiveSnapshot; money: 
   const flip = useFlip(ordered.map((t) => t.id).join('|'));
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <div className="flex shrink-0 justify-between px-1 text-xs font-bold text-slate-400">
+      <div className="flex shrink-0 justify-between px-1 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">
         <span>Teams</span>
-        <span>Purse left and squad</span>
+        <span>Purse left · squad</span>
       </div>
       <div className="grid min-h-0 flex-1 content-center gap-2" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${rows}, minmax(0, 7.5rem))` }}>
         {ordered.map((t) => {
@@ -229,20 +228,20 @@ function TeamBudgetColumn({ snapshot, money }: { snapshot: LiveSnapshot; money: 
               data-leading={leading || undefined}
               className={clsx(
                 'relative flex min-h-0 min-w-0 flex-col justify-center overflow-hidden rounded-xl border py-1.5 pl-3.5 pr-3 transition-[background-color,border-color,box-shadow] duration-500',
-                leading ? 'border-straw-400/80 bg-straw-400/15' : 'border-white/[0.08] bg-white/[0.04]',
+                leading ? 'border-gold-400/80 bg-gold-400/15 shadow-[0_0_32px_rgb(245_197_66/0.3)]' : 'border-white/[0.08] bg-white/[0.04]',
               )}
             >
               <span className="absolute inset-y-0 left-0 w-1" style={{ background: t.primaryColor }} aria-hidden />
               <div className="flex min-w-0 items-center justify-between gap-2">
                 <TeamChip team={t} size={compact ? 'sm' : 'md'} className="min-w-0" />
-                <span className="tabular shrink-0 text-sm font-extrabold text-cream-100" title="Squad">
+                <span className="tabular shrink-0 text-sm font-extrabold text-white" title="Squad">
                   {t.squadCount}/{t.maxSquadSize}
                 </span>
               </div>
               {leading && bid !== null ? (
                 // The bidding team: its bid in gold, with what it has left alongside.
                 <div className="mt-0.5 flex min-w-0 items-baseline justify-between gap-2">
-                  <span key={bid} className="bump tabular truncate font-black text-straw-300" style={{ fontSize: 'clamp(1rem, 2.4vh, 1.6rem)' }}>
+                  <span key={bid} className="bump tabular truncate font-black text-gold-300" style={{ fontSize: 'clamp(1rem, 2.4vh, 1.6rem)' }}>
                     Bid {money(bid)}
                   </span>
                   <span className="tabular shrink-0 text-xs text-slate-200">
@@ -251,7 +250,7 @@ function TeamBudgetColumn({ snapshot, money }: { snapshot: LiveSnapshot; money: 
                 </div>
               ) : (
                 <div className="mt-0.5 flex min-w-0 items-baseline justify-between gap-2">
-                  <span data-testid="team-remaining" className="tabular truncate font-extrabold text-cream-100" style={{ fontSize: 'clamp(0.95rem, 2.2vh, 1.45rem)' }}>
+                  <span data-testid="team-remaining" className="tabular truncate font-extrabold text-white" style={{ fontSize: 'clamp(0.95rem, 2.2vh, 1.45rem)' }}>
                     {t.remaining === null ? '—' : money(t.remaining)}
                   </span>
                   <span className="tabular shrink-0 text-[11px] text-slate-400">
@@ -303,13 +302,13 @@ export function SalesTicker({ snapshot }: { snapshot: LiveSnapshot }) {
   if (!snapshot.recentSales.length) return <div className="px-4 py-2 text-sm text-slate-400">No sales yet — the auction is just getting started.</div>;
   const items = snapshot.recentSales.map((s, i) => (
     <span key={i} className="mx-6 inline-flex items-center gap-2 whitespace-nowrap text-sm">
-      <span className="font-bold text-straw-300">SOLD</span>
-      <span className="font-semibold text-cream-100">{s.playerName}</span>
+      <span className="font-bold text-gold-300">SOLD</span>
+      <span className="font-semibold text-white">{s.playerName}</span>
       <span className="text-slate-400">to</span>
       <span className="font-semibold" style={{ color: teams.get(s.teamId)?.secondaryColor }}>
         {teams.get(s.teamId)?.name ?? 'Team'}
       </span>
-      <span className="tabular font-black text-cream-300">{money(s.amount)}</span>
+      <span className="tabular font-black text-emerald-300">{money(s.amount)}</span>
     </span>
   ));
   return (
@@ -329,31 +328,34 @@ export function SalesTicker({ snapshot }: { snapshot: LiveSnapshot }) {
  * CSS px): sizes then scale with the screen so the banner never pushes the team
  * budgets off short or display-scaled screens (e.g. a laptop at 150 %).
  */
-export function ResultBanner({ result, snapshot, fitHeight }: { result: LotResult; snapshot: LiveSnapshot; celebrate?: boolean; fitHeight?: number }) {
+export function ResultBanner({ result, snapshot, celebrate, fitHeight }: { result: LotResult; snapshot: LiveSnapshot; celebrate?: boolean; fitHeight?: number }) {
   const team = snapshot.teams.find((t) => t.id === result.teamId);
   const money = moneyOf(snapshot);
   const fit = fitHeight ? (ratio: number, min: number, max: number) => Math.round(Math.max(min, Math.min(max, fitHeight * ratio))) : null;
   return (
     <div
       data-testid="result-banner"
-      className={clsx('glass relative overflow-hidden rounded-2xl text-center', !fit && 'p-6 sm:p-8')}
+      className={clsx('glass relative overflow-hidden rounded-3xl text-center', !fit && 'p-6 sm:p-8', result.outcome === 'SOLD' ? 'ring-animated bg-gradient-to-b from-gold-400/20 to-emerald-600/10 shadow-[0_0_80px_rgb(245_197_66/0.25)]' : '', celebrate && 'animate-pop')}
       style={fit ? { padding: fit(0.03, 16, 32) } : undefined}
     >
+      {celebrate && result.outcome === 'SOLD' && <Confetti colors={[team?.primaryColor ?? '#10b981', team?.secondaryColor ?? '#f5c542', '#ffffff']} />}
       <div
-        className={clsx('display font-black uppercase', fit ? 'leading-none' : 'text-5xl sm:text-6xl md:text-8xl', result.outcome === 'SOLD' ? 'stamp text-leather-400' : result.outcome === 'CANCELLED' ? 'text-amber-300' : 'text-slate-300')}
+        className={clsx('display font-black uppercase tracking-tight', fit ? 'leading-none' : 'text-5xl sm:text-6xl md:text-8xl', result.outcome === 'SOLD' ? 'text-gold-shine' : result.outcome === 'CANCELLED' ? 'text-amber-300' : 'text-slate-300')}
         style={fit ? { fontSize: `min(${fit(0.095, 40, 112)}px, 13vw)` } : undefined}
       >
         {result.outcome === 'SOLD' ? 'Sold!' : result.outcome === 'CANCELLED' ? 'Lot cancelled' : 'Unsold'}
       </div>
       <div className={clsx('flex flex-col items-center', !fit && 'mt-6 gap-4')} style={fit ? { marginTop: fit(0.022, 8, 24), gap: fit(0.014, 6, 16) } : undefined}>
         <Avatar name={result.playerName} photoUrl={result.photoUrl} role={result.role} size={fit ? fit(0.13, 64, 140) : 120} />
-        <div className={clsx('display font-black uppercase text-cream-100', fit ? 'leading-tight' : 'text-3xl md:text-4xl')} style={fit ? { fontSize: fit(0.04, 20, 44) } : undefined}>
+        <div className={clsx('display font-black uppercase text-white', fit ? 'leading-tight' : 'text-3xl md:text-4xl')} style={fit ? { fontSize: fit(0.04, 20, 44) } : undefined}>
           {result.playerName}
         </div>
         {result.outcome === 'SOLD' && (
           <div className="flex flex-col items-center" style={{ gap: fit ? fit(0.01, 4, 12) : 12 }}>
             <TeamChip team={team} size={fitHeight && fitHeight < 820 ? 'md' : 'lg'} />
-            <ScorePlates text={money(result.amount)} tone="leading" className={fit ? undefined : 'text-5xl md:text-6xl'} style={fit ? { fontSize: `min(${fit(0.065, 30, 72)}px, 12vw)` } : undefined} />
+            <div className={clsx('tabular display font-black text-emerald-300', fit ? 'leading-none' : 'text-5xl md:text-6xl')} style={fit ? { fontSize: `min(${fit(0.065, 30, 72)}px, 12vw)` } : undefined}>
+              {money(result.amount)}
+            </div>
           </div>
         )}
       </div>
@@ -361,9 +363,15 @@ export function ResultBanner({ result, snapshot, fitHeight }: { result: LotResul
   );
 }
 
-/** Retired: the scoreboard celebrates with a SOLD stamp, not confetti. Kept so callers stay simple. */
-export function Confetti(_props: { colors: string[] }) {
-  return null;
+export function Confetti({ colors }: { colors: string[] }) {
+  const pieces = Array.from({ length: 48 }, (_, i) => i);
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+      {pieces.map((i) => (
+        <span key={i} className="confetti" style={{ left: `${(i * 37) % 100}%`, background: colors[i % colors.length], animationDelay: `${(i % 12) * 0.08}s`, borderRadius: i % 3 ? 2 : 10 }} />
+      ))}
+    </div>
+  );
 }
 
 /** Per-device sound controls: Enable sound (unlock in gesture), mute, volume, stop all. */
@@ -384,7 +392,7 @@ export function SoundControls({ compact }: { compact?: boolean }) {
       <label className="sr-only" htmlFor={`vol-${s.scope}`}>
         Volume
       </label>
-      <input id={`vol-${s.scope}`} type="range" min={0} max={100} value={s.volume} onChange={(e) => audio.setVolume(Number(e.target.value))} className="w-24 accent-cream-400" />
+      <input id={`vol-${s.scope}`} type="range" min={0} max={100} value={s.volume} onChange={(e) => audio.setVolume(Number(e.target.value))} className="w-24 accent-emerald-400" />
       {!compact && (
         <Button variant="ghost" size="sm" onClick={() => audio.stopAll()} icon={<Square className="size-3.5" />} aria-label="Stop all sounds">
           Stop
@@ -404,46 +412,11 @@ export function StartCountdown({ ms, compact }: { ms: number; compact?: boolean 
   }, [secs]);
   return (
     <div className="flex flex-1 flex-col items-center justify-center py-6 text-center" data-testid="start-countdown" role="timer" aria-label={`The auction starts in ${secs} seconds`}>
-      <div className="text-sm font-bold text-straw-300 sm:text-base">The auction starts in</div>
-      <div key={secs} className="rank-slam tabular display text-cream-100 font-black leading-none" style={{ fontSize: compact ? 'clamp(6rem, 30vw, 9rem)' : 'clamp(7rem, 36vh, 22rem)' }}>
+      <div className="text-sm font-bold uppercase tracking-[0.35em] text-gold-300 sm:text-base">The auction starts in</div>
+      <div key={secs} className="rank-slam tabular display text-gold-shine font-black leading-none" style={{ fontSize: compact ? 'clamp(6rem, 30vw, 9rem)' : 'clamp(7rem, 36vh, 22rem)' }}>
         {secs}
       </div>
       <div className="mt-6 text-base text-slate-300 sm:text-lg">Get ready, captains!</div>
     </div>
-  );
-}
-
-/**
- * A number on scoreboard plates: each digit painted on its own plate, with the
- * currency sign, commas and units small between them. Only digits that change
- * swing in (they get a new key), like plates being rehung on a manual board.
- */
-export function ScorePlates({ text, tone, className, style }: { text: string; tone?: 'leading'; className?: string; style?: React.CSSProperties }) {
-  const chars = [...text];
-  const digits = chars.filter((c) => /\d/.test(c)).length;
-  let seen = 0;
-  const parts: React.ReactNode[] = [];
-  let buffer = '';
-  const flush = (i: number) => {
-    if (buffer) parts.push(<span key={`s${i}`} className="plate-sep">{buffer}</span>);
-    buffer = '';
-  };
-  chars.forEach((c, i) => {
-    if (/\d/.test(c)) {
-      flush(i);
-      const fromRight = digits - seen - 1;
-      seen += 1;
-      parts.push(<span key={`d${fromRight}:${c}`} className="plate">{c}</span>);
-    } else buffer += c;
-  });
-  flush(chars.length);
-  // Plates are for the eye; screen readers (and live regions) get the plain number.
-  return (
-    <span className={clsx('inline-block', className)} style={style}>
-      <span className="sr-only">{text}</span>
-      <span className="plates tabular" data-tone={tone} aria-hidden>
-        {parts}
-      </span>
-    </span>
   );
 }

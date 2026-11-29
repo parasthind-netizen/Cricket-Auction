@@ -4,11 +4,20 @@ import clsx from 'clsx';
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden>
-      {/* A cricket ball on a straw ring, flat paint, with a bat across it. */}
-      <circle cx="32" cy="32" r="29" fill="none" stroke="#c8a24e" strokeWidth="3" />
-      <circle cx="32" cy="32" r="21" fill="#b3261e" />
-      <path d="M17 26c9 4.5 21 4.5 30 0M17 38c9-4.5 21-4.5 30 0" stroke="#f1e6c8" strokeWidth="2.2" fill="none" strokeDasharray="2.6 2.6" strokeLinecap="round" />
-      <path d="M46 10l8 8-22 22-4 1 1-4z" fill="#f1e6c8" />
+      <defs>
+        <linearGradient id="tpl-ball" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#34d399" />
+          <stop offset="1" stopColor="#047857" />
+        </linearGradient>
+        <linearGradient id="tpl-ring" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#fde68a" />
+          <stop offset="1" stopColor="#e0a91f" />
+        </linearGradient>
+      </defs>
+      <circle cx="32" cy="32" r="29" fill="none" stroke="url(#tpl-ring)" strokeWidth="3" />
+      <circle cx="32" cy="32" r="21" fill="url(#tpl-ball)" />
+      <path d="M17 26c9 4.5 21 4.5 30 0M17 38c9-4.5 21-4.5 30 0" stroke="#fde68a" strokeWidth="2.2" fill="none" strokeDasharray="2.6 2.6" strokeLinecap="round" />
+      <path d="M46 10l8 8-22 22-4 1 1-4z" fill="#f8fafc" opacity="0.9" />
     </svg>
   );
 }
@@ -19,8 +28,8 @@ export function Wordmark({ productName, companyName, compact, iconOnlyOnMobile }
     <div className="flex items-center gap-3">
       <LogoMark className={compact ? 'size-9' : 'size-12'} />
       <div className={clsx('leading-tight', iconOnlyOnMobile && 'hidden sm:block')}>
-        <div className={clsx('display font-black uppercase text-cream-100', compact ? 'text-sm' : 'text-lg')}>{main}</div>
-        <div className={clsx('text-straw-300', compact ? 'text-xs' : 'text-sm')}>{sub ?? companyName ?? 'Auction Arena'}</div>
+        <div className={clsx('display font-black uppercase text-white', compact ? 'text-sm' : 'text-lg')}>{main}</div>
+        <div className={clsx('font-semibold uppercase tracking-[0.2em] text-gold-400', compact ? 'text-[10px]' : 'text-xs')}>{sub ?? companyName ?? 'Auction Arena'}</div>
       </div>
     </div>
   );
@@ -50,9 +59,9 @@ export function StadiumArt({ className }: { className?: string }) {
       ))}
       <g transform="translate(176 120)">
         {[0, 16, 32].map((dx) => (
-          <rect key={dx} x={dx} y="0" width="6" height="52" rx="2" fill="#f1e6c8" />
+          <rect key={dx} x={dx} y="0" width="6" height="52" rx="2" fill="#fde68a" />
         ))}
-        <rect x="-2" y="-4" width="42" height="5" rx="2" fill="#c8a24e" />
+        <rect x="-2" y="-4" width="42" height="5" rx="2" fill="#f5c542" />
       </g>
       <circle cx="250" cy="150" r="9" fill="#dc2626" />
       <path d="M243 147c4 2 10 2 14 0M243 153c4-2 10-2 14 0" stroke="#fecaca" strokeWidth="1.2" fill="none" />

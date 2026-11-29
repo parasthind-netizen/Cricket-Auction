@@ -1,11 +1,3 @@
-// Floodlit scoreboard type: a tall signage face for names and numbers, a hyper-legible text face.
-import '@fontsource/big-shoulders-display/700';
-import '@fontsource/big-shoulders-display/800';
-import '@fontsource/big-shoulders-display/900';
-import '@fontsource/atkinson-hyperlegible-next/400';
-import '@fontsource/atkinson-hyperlegible-next/500';
-import '@fontsource/atkinson-hyperlegible-next/700';
-import '@fontsource/atkinson-hyperlegible-next/800';
 import './styles.css';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { lazy, StrictMode, Suspense, type ReactNode } from 'react';
@@ -106,7 +98,7 @@ createRoot(document.getElementById('root')!).render(
       <AuthProvider>
         <BrowserRouter>
           <App />
-          <Toaster theme="dark" position="top-center" closeButton toastOptions={{ duration: 3500, style: { background: '#1c4236', color: '#f4ebd2', border: '1px solid rgb(241 230 200 / 0.16)', fontFamily: 'var(--font-sans)' } }} />
+          <Toaster theme="dark" position="top-center" richColors closeButton toastOptions={{ duration: 3500 }} />
         </BrowserRouter>
       </AuthProvider>
     </QueryClientProvider>

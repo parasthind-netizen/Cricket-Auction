@@ -51,8 +51,8 @@ export default function AuditLogPage() {
                   <tr className="hover:bg-white/[0.03]">
                     <Td className="whitespace-nowrap text-xs text-slate-400">{formatDateTime(r.createdAt)}</Td>
                     <Td className="font-mono text-xs">{r.actorLabel}</Td>
-                    <Td className="font-semibold text-cream-100">{r.action}</Td>
-                    <Td className="text-xs text-slate-400">{r.entityType}{r.entityId ? `, ${r.entityId.slice(0, 8)}` : ''}</Td>
+                    <Td className="font-semibold text-white">{r.action}</Td>
+                    <Td className="text-xs text-slate-400">{r.entityType}{r.entityId ? ` · ${r.entityId.slice(0, 8)}` : ''}</Td>
                     <Td className="text-slate-300">{r.reason}</Td>
                     <Td>{(r.before != null || r.after != null) && <Button size="sm" variant="ghost" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)}>{open === r.id ? 'Hide' : 'Details'}</Button>}</Td>
                   </tr>
@@ -60,8 +60,8 @@ export default function AuditLogPage() {
                     <tr key={`${r.id}-d`}>
                       <Td colSpan={6}>
                         <div className="grid gap-3 md:grid-cols-2">
-                          <pre className="max-h-64 overflow-auto rounded-lg bg-board-950 p-3 text-xs text-slate-300">Before: {JSON.stringify(r.before, null, 2)}</pre>
-                          <pre className="max-h-64 overflow-auto rounded-lg bg-board-950 p-3 text-xs text-slate-300">After: {JSON.stringify(r.after, null, 2)}</pre>
+                          <pre className="max-h-64 overflow-auto rounded-lg bg-navy-950 p-3 text-xs text-slate-300">Before: {JSON.stringify(r.before, null, 2)}</pre>
+                          <pre className="max-h-64 overflow-auto rounded-lg bg-navy-950 p-3 text-xs text-slate-300">After: {JSON.stringify(r.after, null, 2)}</pre>
                         </div>
                       </Td>
                     </tr>

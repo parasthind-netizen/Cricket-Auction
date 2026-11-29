@@ -41,7 +41,7 @@ export default function AudiencePage() {
   }, [open]);
 
   if (access.state === 'opening') return <Centered><LoadingBlock label="Opening the live auction…" /></Centered>;
-  if (access.state === 'invalid') return <Centered><Card className="p-6"><h1 className="text-xl font-bold text-cream-100">Link not available</h1><p className="mt-2 text-slate-300">{access.message}</p></Card></Centered>;
+  if (access.state === 'invalid') return <Centered><Card className="p-6"><h1 className="text-xl font-bold text-white">Link not available</h1><p className="mt-2 text-slate-300">{access.message}</p></Card></Centered>;
   if (access.state === 'pin') return <PinForm error={access.error} onSubmit={(pin) => void open(pin)} />;
   return <LiveAudience auctionId={access.auctionId} projector={projector} onLost={() => setAccess({ state: 'invalid', message: 'This audience link was changed or revoked by the organiser. Ask for the new link.' })} />;
 }
@@ -63,7 +63,7 @@ function PinForm({ error, onSubmit }: { error?: string; onSubmit: (pin: string) 
     <Centered>
       <Card className="p-6">
         <form onSubmit={(e: FormEvent) => { e.preventDefault(); onSubmit(pin); }} className="space-y-4">
-          <h1 className="text-xl font-bold text-cream-100">Enter the event PIN</h1>
+          <h1 className="text-xl font-bold text-white">Enter the event PIN</h1>
           <Field label="PIN" htmlFor="pin" hint="Shown by the organiser in the room.">
             <Input id="pin" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} autoFocus />
           </Field>
@@ -163,17 +163,17 @@ function LiveAudience({ auctionId, projector, onLost }: { auctionId: string; pro
       />
       {/* Enable-sound call to action (each device must unlock audio itself). */}
       {projector && !sound.unlocked && !soundSkipped && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-board-950/70 p-4 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="sound-title">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/70 p-4 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="sound-title">
           <div className="glass page-enter w-full max-w-md rounded-3xl p-8 text-center">
-            <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-straw-300 to-straw-500 text-board-950">
+            <div className="mx-auto flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-gold-300 to-gold-500 text-navy-950 shadow-[0_0_40px_rgb(245_197_66/0.45)]">
               <Volume2 className="size-8" />
             </div>
-            <h2 id="sound-title" className="text-cream-100 mt-5 text-2xl font-extrabold">Projector sound</h2>
+            <h2 id="sound-title" className="text-gradient mt-5 text-2xl font-extrabold">Projector sound</h2>
             <p className="mt-2 text-sm text-slate-300">Browsers need one click before they can play the bid, SOLD and music sounds on this screen.</p>
             <Button variant="gold" size="xl" onClick={() => void audio.unlock()} clickSound={false} className="mt-6 w-full">
               {sound.blocked ? 'Sound blocked — click to retry' : 'Click to enable sound'}
             </Button>
-            <button type="button" onClick={() => setSoundSkipped(true)} className="mt-3 text-sm font-semibold text-slate-400 underline-offset-4 hover:text-cream-100 hover:underline">
+            <button type="button" onClick={() => setSoundSkipped(true)} className="mt-3 text-sm font-semibold text-slate-400 underline-offset-4 hover:text-white hover:underline">
               Continue without sound
             </button>
           </div>

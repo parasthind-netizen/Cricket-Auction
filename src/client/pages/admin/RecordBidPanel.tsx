@@ -70,11 +70,11 @@ export function RecordBidPanel({ s, run, canControl }: { s: AdminSnapshot; run: 
   };
 
   return (
-    <section className="rounded-2xl border border-straw-400/20 bg-gradient-to-br from-straw-400/[0.06] to-transparent p-4" aria-label="Record a bid called out in the room">
-      <h3 className="text-sm font-bold text-slate-400">Record a bid (called out in the room)</h3>
+    <section className="rounded-2xl border border-gold-400/20 bg-gradient-to-br from-gold-400/[0.06] to-transparent p-4" aria-label="Record a bid called out in the room">
+      <h3 className="text-sm font-bold uppercase tracking-wide text-slate-400">Record a bid (called out in the room)</h3>
       <p className="mt-1 text-xs text-slate-400">
         Tap the team, then <span className="font-semibold text-slate-200">Record</span>: it records the next bid,{' '}
-        <span className="tabular font-bold text-straw-200">{money(next)}</span>
+        <span className="tabular font-bold text-gold-200">{money(next)}</span>
         {lot.highestAmount !== null ? ` (${money(lot.highestAmount)} + ${money(next - lot.highestAmount)} increment)` : ' (opening bid at the base price)'}.
         {s.rules.allowJumpBids ? ` If a higher amount is called, pick or type it first (steps of ${money(s.rules.fixedIncrement)}).` : ''} Same checks as captains&apos; phones; recorded under
         your name in the audit log.
@@ -101,7 +101,7 @@ export function RecordBidPanel({ s, run, canControl }: { s: AdminSnapshot; run: 
               }}
               className={clsx(
                 'flex min-w-0 items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left text-sm transition-all disabled:cursor-not-allowed disabled:opacity-40',
-                teamId === t.id ? 'border-cream-400 bg-cream-500/15' : 'border-white/10 bg-white/[0.03] hover:border-white/20 hover:bg-white/[0.06]',
+                teamId === t.id ? 'border-emerald-400 bg-emerald-500/15 shadow-[0_0_20px_rgb(16_185_129/0.25)]' : 'border-white/10 bg-white/[0.03] hover:border-white/20 hover:bg-white/[0.06]',
               )}
             >
               <TeamChip team={t} size="sm" wrap className="min-w-0" />
@@ -125,7 +125,7 @@ export function RecordBidPanel({ s, run, canControl }: { s: AdminSnapshot; run: 
               }}
               className={clsx(
                 'tabular rounded-lg border px-3 py-1.5 text-sm font-bold',
-                amount === v ? 'border-cream-400 bg-cream-500/20 text-cream-200' : 'border-white/15 bg-board-900 text-slate-200 hover:bg-white/5',
+                amount === v ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200' : 'border-white/15 bg-navy-900 text-slate-200 hover:bg-white/5',
               )}
             >
               {money(v)}

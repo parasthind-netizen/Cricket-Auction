@@ -20,7 +20,7 @@ export default function PrintSquadsPage() {
   return (
     <div className="min-h-screen bg-white p-8 text-slate-900">
       <div className="no-print mb-6 flex gap-3">
-        <button className="rounded bg-cream-600 px-4 py-2 font-semibold text-cream-100" onClick={() => window.print()}>
+        <button className="rounded bg-emerald-600 px-4 py-2 font-semibold text-white" onClick={() => window.print()}>
           Print
         </button>
         <button className="rounded border border-slate-300 px-4 py-2" onClick={() => window.close()}>
@@ -29,7 +29,7 @@ export default function PrintSquadsPage() {
       </div>
       <h1 className="text-3xl font-black">{auction.name} — Final squads</h1>
       <p className="mb-6 text-slate-600">
-        {auction.companyName ?? 'Techsara Solutions'} {auction.season ? `, season ${auction.season}` : ''}, amounts in {auction.currencyMode === 'INR' ? 'virtual INR' : 'auction points'}
+        {auction.companyName ?? 'Techsara Solutions'} {auction.season ? `· Season ${auction.season}` : ''} · amounts in {auction.currencyMode === 'INR' ? 'virtual INR' : 'auction points'}
       </p>
       <div className="grid gap-6 md:grid-cols-2">
         {teams.map((t) => {
@@ -40,7 +40,7 @@ export default function PrintSquadsPage() {
                 <span className="inline-block size-4 rounded" style={{ background: t.primaryColor }} /> {t.name}
               </h2>
               <p className="text-sm text-slate-600">
-                Captain: {t.captain?.displayName ?? '—'}, Spent {money(t.spent)}, Remaining {money(t.remaining)}, {t.squadCount} players
+                Captain: {t.captain?.displayName ?? '—'} · Spent {money(t.spent)} · Remaining {money(t.remaining)} · {t.squadCount} players
               </p>
               <table className="mt-3 w-full text-sm">
                 <thead>

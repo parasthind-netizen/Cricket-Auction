@@ -83,7 +83,7 @@ function Body({ auctionId }: { auctionId: string }) {
                 <div className="flex flex-wrap items-start gap-5">
                   {l.qrSvg && <div className="w-48 rounded-xl bg-white p-2" aria-label="QR code for the audience link" role="img" dangerouslySetInnerHTML={{ __html: l.qrSvg }} />}
                   <div className="flex flex-col gap-2">
-                    <a href={`${l.url}?projector=1`} target="_blank" rel="noreferrer noopener" className="inline-flex h-10 items-center gap-2 rounded-lg bg-cream-500 px-4 text-sm font-bold text-board-950 hover:bg-cream-400">
+                    <a href={`${l.url}?projector=1`} target="_blank" rel="noreferrer noopener" className="inline-flex h-10 items-center gap-2 rounded-lg bg-emerald-500 px-4 text-sm font-bold text-navy-950 hover:bg-emerald-400">
                       <ExternalLink className="size-4" /> Open projector mode
                     </a>
                     <ConfirmButton icon={<RefreshCw className="size-4" />} title="Rotate the audience link?" description="Everyone using the current link (including the projector) is disconnected immediately and must open the new link." confirmLabel="Rotate link" onConfirm={() => api.post(`/api/admin/auctions/${auctionId}/audience-link/rotate`).then(() => { toast.success('New link generated'); refresh(); }, (e) => toast.error(errorMessage(e)))}>
@@ -184,7 +184,7 @@ function BackgroundCard({ auctionId, eventBackgroundId, dim, onDim, onChange }: 
       <div className="space-y-4 p-5">
         <div className="flex flex-wrap items-center gap-3">
           {effective && <img src={`/media/${effective}`} alt="Current background" className="aspect-video w-48 rounded-xl border border-white/10 object-cover" />}
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-sm font-semibold text-cream-100 hover:bg-white/5">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-sm font-semibold text-white hover:bg-white/5">
             <ImageIcon className="size-4" /> {eventBackgroundId ? 'Replace for this event' : 'Upload for this event'}
             <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Upload event background image" onChange={(e) => {
               const file = e.target.files?.[0] ?? null;
@@ -199,7 +199,7 @@ function BackgroundCard({ auctionId, eventBackgroundId, dim, onDim, onChange }: 
           )}
         </div>
         <Field label={`Darken background: ${localDim}%`} htmlFor="bg-dim" hint="Higher keeps names and numbers readable over busy photos.">
-          <input id="bg-dim" type="range" min={0} max={90} step={5} value={localDim} onChange={(e) => setLocalDim(Number(e.target.value))} onPointerUp={() => onDim(localDim)} onKeyUp={() => onDim(localDim)} className="accent-cream-400" />
+          <input id="bg-dim" type="range" min={0} max={90} step={5} value={localDim} onChange={(e) => setLocalDim(Number(e.target.value))} onPointerUp={() => onDim(localDim)} onKeyUp={() => onDim(localDim)} className="accent-emerald-400" />
         </Field>
       </div>
     </Card>

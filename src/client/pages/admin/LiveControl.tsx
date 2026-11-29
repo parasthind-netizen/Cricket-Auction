@@ -77,7 +77,7 @@ function LiveConsole({ auctionId }: { auctionId: string }) {
         title="Live Control"
         subtitle={
           <span className="flex flex-wrap items-center gap-2">
-            {s.auction.name} <StatusBadge status={status} /> Round {s.auction.currentRound}, v{s.version}, {s.progress.sold} sold, {s.progress.unsold} unsold, {s.progress.pending} pending
+            {s.auction.name} <StatusBadge status={status} /> Round {s.auction.currentRound} · v{s.version} · {s.progress.sold} sold · {s.progress.unsold} unsold · {s.progress.pending} pending
           </span>
         }
         actions={
@@ -178,7 +178,7 @@ function LiveConsole({ auctionId }: { auctionId: string }) {
         {/* Stage */}
         <div className="min-w-0 space-y-5">
           <Card>
-            <CardHeader title={lot ? 'Current player' : 'Stage'} subtitle={lot ? `Round ${lot.roundNumber}, lot v${lot.lotVersion}, ${lot.bidCount} bids` : undefined} />
+            <CardHeader title={lot ? 'Current player' : 'Stage'} subtitle={lot ? `Round ${lot.roundNumber} · lot v${lot.lotVersion} · ${lot.bidCount} bids` : undefined} />
             <div className="p-5">
               {lot ? (
                 <CurrentLot s={s} remaining={remaining} run={run} canControl={canControl} />
@@ -197,7 +197,7 @@ function LiveConsole({ auctionId }: { auctionId: string }) {
                   <Badge tone="emerald">On deck</Badge>
                   <Avatar name={s.onDeck.playerName} photoUrl={s.onDeck.photoUrl} role={s.onDeck.role} size={120} />
                   <div className="display text-3xl font-black uppercase">{s.onDeck.playerName}</div>
-                  <div className="text-slate-300">{ROLE_LABELS[s.onDeck.role]}, base {money(s.onDeck.basePrice)}</div>
+                  <div className="text-slate-300">{ROLE_LABELS[s.onDeck.role]} · base {money(s.onDeck.basePrice)}</div>
                   <div className="flex gap-2">
                     <Button variant="primary" size="lg" icon={<Gavel className="size-5" />} disabled={!canControl || status !== 'LIVE' || s.auction.recoveryRequired} onClick={() => run({ type: 'LOT_START', appearanceId: s.onDeck!.appearanceId }, 'Bidding open')}>
                       Start bidding
@@ -264,20 +264,20 @@ function CurrentLot({ s, remaining, run, canControl }: { s: AdminSnapshot; remai
       </div>
       <div className="grid grid-cols-2 gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 sm:grid-cols-3">
         <div>
-          <div className="text-xs text-slate-400">Highest bid</div>
+          <div className="text-xs uppercase tracking-wide text-slate-400">Highest bid</div>
           <div className="tabular display truncate text-2xl font-black sm:text-3xl">
             <Bump value={lot.highestAmount}>
-              <span className="text-cream-100">{lot.highestAmount !== null ? money(lot.highestAmount) : '—'}</span>
+              <span className="text-gold-shine">{lot.highestAmount !== null ? money(lot.highestAmount) : '—'}</span>
             </Bump>
           </div>
         </div>
         <div>
-          <div className="text-xs text-slate-400">Leader</div>
+          <div className="text-xs uppercase tracking-wide text-slate-400">Leader</div>
           <div className="mt-1">{leader ? <TeamChip team={leader} /> : <span className="text-slate-400">No bids yet</span>}</div>
         </div>
         <div>
-          <div className="text-xs text-slate-400">{s.rules.allowJumpBids ? 'Minimum next bid' : 'Next legal bid'}</div>
-          <div className="tabular truncate text-xl font-extrabold text-cream-100 sm:text-2xl">{money(lot.nextBidAmount)}</div>
+          <div className="text-xs uppercase tracking-wide text-slate-400">{s.rules.allowJumpBids ? 'Minimum next bid' : 'Next legal bid'}</div>
+          <div className="tabular truncate text-xl font-extrabold text-white sm:text-2xl">{money(lot.nextBidAmount)}</div>
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -338,15 +338,15 @@ function CurrentLot({ s, remaining, run, canControl }: { s: AdminSnapshot; remai
       </div>
       <RecordBidPanel s={s} run={run} canControl={canControl} />
       <div>
-        <h3 className="mb-2 text-sm font-bold text-slate-400">Bids on this lot</h3>
+        <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-slate-400">Bids on this lot</h3>
         {s.lotBids.length === 0 ? (
           <p className="text-sm text-slate-400">No bids yet.</p>
         ) : (
           <ol className="max-h-56 space-y-1 overflow-y-auto text-sm">
             {s.lotBids.map((b) => (
-              <li key={b.id} className="flex items-center gap-3 rounded-lg bg-board-950/40 px-3 py-1.5">
+              <li key={b.id} className="flex items-center gap-3 rounded-lg bg-navy-950/40 px-3 py-1.5">
                 <span className="tabular w-8 text-slate-500">#{b.sequence}</span>
-                <span className="tabular w-24 font-bold text-cream-100">{money(b.amount)}</span>
+                <span className="tabular w-24 font-bold text-white">{money(b.amount)}</span>
                 <span className="flex-1 truncate text-slate-200">{b.teamName}</span>
                 <span className="truncate text-xs text-slate-400">{b.enteredByAdmin ? `recorded by ${b.captainName}` : b.captainName}</span>
                 <span className="text-xs text-slate-500">{new Date(b.at).toLocaleTimeString()}</span>
@@ -399,13 +399,13 @@ function QueuePanel({ s, run, canControl }: { s: AdminSnapshot; run: Run; canCon
             const q = byId.get(id);
             if (!q) return null;
             return (
-              <li key={id} className={clsx('flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 text-sm transition-colors hover:bg-white/[0.03] sm:px-4', s.onDeck?.appearanceId === id && 'bg-cream-500/10')}>
+              <li key={id} className={clsx('flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 text-sm transition-colors hover:bg-white/[0.03] sm:px-4', s.onDeck?.appearanceId === id && 'bg-emerald-500/10')}>
                 <span className="tabular w-6 text-slate-500">{i + 1}</span>
                 <Avatar name={q.playerName} photoUrl={q.photoUrl} role={q.role} size={32} />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold text-cream-100">{q.playerName}</div>
+                  <div className="truncate font-semibold text-white">{q.playerName}</div>
                   <div className="truncate text-xs text-slate-400">
-                    {q.employeeId}, {ROLE_LABELS[q.role]}, R{q.roundNumber}, base {money(q.basePrice)}
+                    {q.employeeId} · {ROLE_LABELS[q.role]} · R{q.roundNumber} · base {money(q.basePrice)}
                   </div>
                 </div>
                 <div className="ml-auto flex items-center gap-1">
@@ -478,7 +478,7 @@ function NewRoundPanel({ s, run, canControl }: { s: AdminSnapshot; run: Run; can
               <input
                 type="checkbox"
                 aria-label={`Select ${e.player.fullName}`}
-                className="size-4 accent-cream-500"
+                className="size-4 accent-emerald-500"
                 checked={sel.has(e.id)}
                 onChange={(ev) => {
                   const n = new Set(sel);
@@ -487,7 +487,7 @@ function NewRoundPanel({ s, run, canControl }: { s: AdminSnapshot; run: Run; can
                   setSel(n);
                 }}
               />
-              <span className="flex-1 truncate font-semibold text-cream-100">{e.player.fullName}</span>
+              <span className="flex-1 truncate font-semibold text-white">{e.player.fullName}</span>
               <span className="text-xs text-slate-400">last base {money(last?.basePrice ?? e.effectiveBasePrice)}</span>
               <Input type="number" min={1} className="h-8 w-24" placeholder="new base" aria-label={`New base price for ${e.player.fullName}`} value={prices[e.id] ?? ''} onChange={(ev) => setPrices({ ...prices, [e.id]: ev.target.value })} />
             </li>
@@ -506,20 +506,20 @@ function ConnectionsPanel({ s }: { s: AdminSnapshot }) {
       <div className="space-y-3 p-4 text-sm">
         <div className="flex gap-4">
           <span>
-            Audience <strong className="tabular text-cream-100">{c.audienceCount}</strong>
+            Audience <strong className="tabular text-white">{c.audienceCount}</strong>
           </span>
           <span>
-            Admins <strong className="tabular text-cream-100">{c.adminCount}</strong>
+            Admins <strong className="tabular text-white">{c.adminCount}</strong>
           </span>
           <span>
-            Captains <strong className="tabular text-cream-100">{c.captains.filter((x) => x.connected).length}</strong>/{c.captains.length}
+            Captains <strong className="tabular text-white">{c.captains.filter((x) => x.connected).length}</strong>/{c.captains.length}
           </span>
         </div>
         <ul className="space-y-1">
           {c.captains.map((cap) => (
             <li key={cap.userId} className="flex items-center justify-between">
               <span className="text-slate-200">
-                {cap.displayName} <span className="text-slate-500">({cap.teamName})</span>
+                {cap.displayName} <span className="text-slate-500">· {cap.teamName}</span>
               </span>
               <Badge tone={cap.connected ? 'emerald' : 'slate'}>{cap.connected ? 'Online' : 'Offline'}</Badge>
             </li>
@@ -538,12 +538,12 @@ function TeamsPanel({ s }: { s: AdminSnapshot }) {
       <CardHeader title="Teams" />
       <ul className="divide-y divide-white/5">
         {s.teams.map((t) => (
-          <li key={t.id} className={clsx('flex items-center gap-3 px-4 py-2 text-sm', s.lot?.leadingTeamId === t.id && 'bg-straw-400/10')}>
+          <li key={t.id} className={clsx('flex items-center gap-3 px-4 py-2 text-sm', s.lot?.leadingTeamId === t.id && 'bg-gold-400/10')}>
             <TeamChip team={t} size="sm" className="flex-1" />
             <span className="tabular text-slate-300">
               {t.squadCount}/{t.maxSquadSize}
             </span>
-            <span className="tabular w-24 text-right font-bold text-cream-300">{money(t.remaining)}</span>
+            <span className="tabular w-24 text-right font-bold text-emerald-300">{money(t.remaining)}</span>
             <span className="tabular w-24 text-right text-xs text-slate-400">max {money(t.maxBid)}</span>
           </li>
         ))}
@@ -563,9 +563,9 @@ function SalesPanel({ s, run, canControl }: { s: AdminSnapshot; run: Run; canCon
         {s.completedSales.map((x) => (
           <li key={x.saleId} className="flex items-center gap-2 px-4 py-2 text-sm">
             <span className="flex-1 truncate">
-              <strong className="text-cream-100">{x.playerName}</strong> <span className="text-slate-400">→ {x.teamName}</span>
+              <strong className="text-white">{x.playerName}</strong> <span className="text-slate-400">→ {x.teamName}</span>
             </span>
-            <span className="tabular font-bold text-cream-300">{money(x.amount)}</span>
+            <span className="tabular font-bold text-emerald-300">{money(x.amount)}</span>
             {x.reversed ? (
               <Badge tone="rose">Reversed</Badge>
             ) : (
@@ -615,7 +615,7 @@ function ProjectorLinkButtons({ auctionId }: { auctionId: string }) {
       >
         Copy link
       </Button>
-      <a href={`${url}?projector=1`} target="_blank" rel="noreferrer noopener" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-board-700 px-3 text-sm font-semibold text-cream-100 hover:bg-board-600">
+      <a href={`${url}?projector=1`} target="_blank" rel="noreferrer noopener" className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-navy-700 px-3 text-sm font-semibold text-white hover:bg-navy-600">
         <ExternalLink className="size-4" /> Projector
       </a>
     </>
