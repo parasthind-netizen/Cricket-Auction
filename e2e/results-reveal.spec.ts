@@ -4,16 +4,9 @@
  * screen — projector, audience phone, captain phone — follows each click.
  */
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { ADMIN, captainEmail, login, loginCaptain } from './helpers';
 
-const ADMIN = { username: 'admin@techsarasolutions.com', password: 'DemoAdmin2026' };
 
-async function login(page: Page, username: string, password: string) {
-  await page.goto('/login');
-  await page.getByLabel('Username').fill(username);
-  await page.getByLabel('Password').fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith('/login'));
-}
 
 async function apiCall(page: Page, method: string, url: string, data?: unknown) {
   const me = await (await page.request.get('/api/auth/me')).json();
@@ -95,7 +88,7 @@ test('results reveal steps through awards and team rankings on every live screen
   const phone = await newPage(browser, { viewport: { width: 390, height: 844 }, isMobile: true });
   await phone.goto(new URL(link).pathname);
   const captain = await newPage(browser, { viewport: { width: 390, height: 844 }, isMobile: true });
-  await login(captain, 'captain1', 'DemoCaptain2026');
+  await loginCaptain(captain, captainEmail(1));
   await captain.goto(`/captain/${id}`); // the captain was on this event's page when it ended
   await expect(captain.getByTestId('result-banner')).toBeVisible(); // last player's result until the reveal starts
   const screens = [projector, phone, captain];

@@ -58,7 +58,7 @@ describe('email settings', () => {
     expect((await ctx.db.appSettings.findUniqueOrThrow({ where: { id: 1 } })).smtpPasswordEnc).toBe(row.smtpPasswordEnc);
     // Captains cannot read or change it.
     const cap = new TestClient(base);
-    await cap.login(f.captains[0]!.label, 'captainpass1');
+    await cap.loginAs(ctx, f.captains[0]!.userId!);
     expect((await cap.req('GET', '/api/admin/settings/email')).status).toBe(403);
   });
 
@@ -70,10 +70,14 @@ describe('email settings', () => {
   });
 
   it('sends a test email to the chosen address, with clear errors when it cannot', async () => {
-    const { admin } = await adminClient();
-    const off = await admin.req('POST', '/api/admin/settings/email/test', { to: 'hr@example.test' });
-    expect(off.status).toBe(502);
-    expect(off.json.error.message).toMatch(/Email is not set up/);
+    const { f, admin } = await adminClient();
+    // With real SMTP and nothing set up, the admin is told what to do.
+    const smtpCtx = createTestCtx();
+    try {
+      await expect(sendTestEmail(smtpCtx, f.admin, 'hr@example.test')).rejects.toThrow(/Email is not set up/);
+    } finally {
+      await smtpCtx.close();
+    }
     await admin.req('PUT', '/api/admin/settings/email', { ...SMTP, password: 'x' });
     expect((await admin.req('POST', '/api/admin/settings/email/test', { to: 'nope' })).status).toBe(400);
     const ok = await admin.req('POST', '/api/admin/settings/email/test', { to: 'HR@Example.test' });
@@ -94,55 +98,53 @@ describe('email settings', () => {
   });
 });
 
-describe('captain login emails', () => {
-  it('emails a new captain their login ID, temporary password and the app link', async () => {
+describe('captain invites', () => {
+  it('invites a new captain with the app link and sign-in steps, and no password', async () => {
     const { admin } = await adminClient();
-    await admin.req('PUT', '/api/admin/settings/email', { ...SMTP, password: 'x' });
-    const r = await admin.req('POST', '/api/admin/users', { username: 'rahul@example.test', displayName: 'Rahul <Sharma>', email: 'rahul@example.test', role: 'CAPTAIN', sendLoginEmail: true });
+    const r = await admin.req('POST', '/api/admin/users', { username: 'rahul@example.test', displayName: 'Rahul <Sharma>', email: 'Rahul@Example.test', role: 'CAPTAIN', sendInvite: true });
     expect(r.status).toBe(201);
+    expect(r.json.temporaryPassword).toBeUndefined();
+    expect(r.json.user.email).toBe('rahul@example.test');
     expect(r.json.email).toEqual({ sent: true, to: 'rahul@example.test' });
     const mail = capturedMail.at(-1)!;
     expect(mail.to).toBe('rahul@example.test');
     expect(mail.subject).toMatch(/captain/i);
     for (const body of [mail.text, mail.html]) {
       expect(body).toContain('rahul@example.test');
-      expect(body).toContain(r.json.temporaryPassword);
       expect(body).toContain(`${ctx.config.baseUrl}/login`);
+      expect(body).toMatch(/6-digit code/);
+      expect(body).not.toMatch(/temporary password|password: \S/i);
     }
     expect(mail.html).toContain('Rahul &lt;Sharma&gt;'); // names are escaped in HTML
-    // The emailed password really signs in (and must then be changed).
-    const cap = new TestClient(base);
-    expect((await cap.login('rahul@example.test', r.json.temporaryPassword)).user.mustChangePassword).toBe(true);
-    // The password is never written to the audit log.
-    expect(JSON.stringify(await ctx.db.auditLog.findMany())).not.toContain(r.json.temporaryPassword);
+    // Re-send later.
+    const again = await admin.req('POST', `/api/admin/users/${r.json.user.id}/send-invite`);
+    expect(again.json).toEqual({ to: 'rahul@example.test' });
+    expect(capturedMail.filter((m) => m.to === 'rahul@example.test')).toHaveLength(2);
   });
 
-  it('still creates the captain when email is off, and says why nothing was sent', async () => {
+  it('requires a unique email for every captain', async () => {
     const { admin } = await adminClient();
-    const r = await admin.req('POST', '/api/admin/users', { username: 'priya@example.test', displayName: 'Priya', email: 'priya@example.test', role: 'CAPTAIN', sendLoginEmail: true });
-    expect(r.status).toBe(201);
-    expect(r.json.email.sent).toBe(false);
-    expect(r.json.email.error).toMatch(/not set up/);
-    expect(r.json.temporaryPassword).toBeTruthy();
-    expect(capturedMail).toHaveLength(0);
+    expect((await admin.req('POST', '/api/admin/users', { username: 'no.email', displayName: 'No Email', role: 'CAPTAIN' })).status).toBe(400);
+    expect((await admin.req('POST', '/api/admin/users', { username: 'priya@example.test', displayName: 'Priya', role: 'CAPTAIN' })).status).toBe(201);
+    const dup = await admin.req('POST', '/api/admin/users', { username: 'priya2', displayName: 'Priya Two', email: 'PRIYA@example.test', role: 'CAPTAIN' });
+    expect(dup.status).toBe(400);
+    expect(dup.json.error.message).toMatch(/already uses/);
   });
 
-  it('re-sends a login with a new password only once the email has gone out', async () => {
-    const { admin } = await adminClient();
-    const created = await admin.req('POST', '/api/admin/users', { username: 'amit@example.test', displayName: 'Amit', role: 'CAPTAIN' });
-    const id = created.json.user.id as string;
-    const oldPassword = created.json.temporaryPassword as string;
-    // Email off: nothing changes, the old password keeps working.
-    expect((await admin.req('POST', `/api/admin/users/${id}/email-login`)).status).toBe(502);
-    await new TestClient(base).login('amit@example.test', oldPassword);
-    // Email on: a new password is emailed (to the username, which is an address) and the old one stops working.
-    await admin.req('PUT', '/api/admin/settings/email', { ...SMTP, password: 'x' });
-    const sent = await admin.req('POST', `/api/admin/users/${id}/email-login`);
-    expect(sent.status).toBe(200);
-    expect(sent.json).toEqual({ to: 'amit@example.test' });
-    const newPassword = /Temporary password: (\S+)/.exec(capturedMail.at(-1)!.text)![1]!;
-    expect(newPassword).not.toBe(oldPassword);
-    expect((await new TestClient(base).req('POST', '/api/auth/login', { username: 'amit@example.test', password: oldPassword })).status).toBe(401);
-    await new TestClient(base).login('amit@example.test', newPassword);
+  it('still creates the captain when the invite cannot be sent, and says why', async () => {
+    const smtpCtx = createTestCtx();
+    const smtpApi = await startApiServer(smtpCtx, { port: 0, host: '127.0.0.1', recoveryBarrier: false, watchWorker: false });
+    try {
+      const f = await seedAuction(smtpCtx, { start: false });
+      const admin = new TestClient(`http://127.0.0.1:${smtpApi.port}`);
+      await admin.login(f.admin.label, 'adminpass123');
+      const r = await admin.req('POST', '/api/admin/users', { username: 'amit@example.test', displayName: 'Amit', role: 'CAPTAIN', sendInvite: true });
+      expect(r.status).toBe(201);
+      expect(r.json.email.sent).toBe(false);
+      expect(r.json.email.error).toMatch(/not set up/);
+    } finally {
+      await smtpApi.stop({ graceful: false });
+      await smtpCtx.close();
+    }
   });
 });

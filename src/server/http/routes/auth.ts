@@ -1,4 +1,4 @@
-import { Router, type Response } from 'express';
+import { Router, type Request, type Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import { passwordSchema } from '@shared/schemas';
 import type { MeResponse } from '@shared/types';
@@ -6,6 +6,8 @@ import { z } from 'zod';
 import { hashPassword, verifyPassword } from '../../auth/passwords';
 import { createSession, findValidResetToken, revokeSession, revokeUserSessions, sessionCookieName } from '../../auth/sessions';
 import { checkThrottle, clearThrottle, recordFailure } from '../../auth/throttle';
+import { consumeSignInLink, requestLoginCode, verifyLoginCode } from '../../auth/login-codes';
+import type { User } from '../../generated/prisma/client';
 import { writeAudit } from '../../domain/audit';
 import type { Ctx } from '../../domain/context';
 import { AppError } from '../../errors';
@@ -36,7 +38,8 @@ export async function meResponse(ctx: Ctx, auth: NonNullable<Express.Request['au
       username: auth.user.username,
       displayName: auth.user.displayName,
       role: auth.user.role,
-      mustChangePassword: auth.user.mustChangePassword,
+      // Captains sign in with emailed codes and have no password to change.
+      mustChangePassword: auth.user.role === 'CAPTAIN' ? false : auth.user.mustChangePassword,
     },
     csrfToken: auth.csrfToken,
     captainTeams: teams.map((t) => ({ auctionId: t.auction.id, auctionName: t.auction.name, auctionStatus: t.auction.status, teamId: t.id, teamName: t.name })),
@@ -47,12 +50,24 @@ export function authRouter(ctx: Ctx) {
   const r = Router();
   const limiter = rateLimit({ windowMs: 60_000, limit: ctx.config.isTest ? 10_000 : 30, standardHeaders: 'draft-8', legacyHeaders: false });
 
+  /** Start a signed-in session (after a password, an emailed code or a sign-in link). */
+  const startSession = async (req: Request, res: Response, user: User, action: string) => {
+    const ip = req.ip ?? 'unknown';
+    const { token, session } = await createSession(ctx.db, ctx.config, user.id, { ip, userAgent: req.header('user-agent') });
+    const updated = await ctx.db.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date(), ...(user.role === 'CAPTAIN' ? { mustChangePassword: false } : {}) } });
+    await writeAudit(ctx.db, { userId: user.id, role: user.role, label: user.username, ip, requestId: req.requestId }, { action, entityType: 'User', entityId: user.id });
+    setSessionCookie(ctx, res, token);
+    res.json(await meResponse(ctx, { ...session, user: updated }));
+  };
+
   r.post('/login', limiter, async (req, res) => {
     const { username, password } = body(loginSchema, req);
     const ip = req.ip ?? 'unknown';
     const keys = [`login:user:${username}`, `login:ip:${ip}`];
     for (const k of keys) await checkThrottle(ctx.db, k);
     const user = await ctx.db.user.findUnique({ where: { username } });
+    // Captains have no password: they sign in with a code sent to their email.
+    if (user?.role === 'CAPTAIN') throw new AppError('UNAUTHENTICATED', 'Captains sign in with a code sent to their email. Use “Captain sign-in”.', { reason: 'USE_EMAIL_CODE' });
     const ok = await verifyPassword(user?.passwordHash ?? null, password);
     if (!user || !ok || !user.isActive) {
       for (const k of keys) await recordFailure(ctx.db, k);
@@ -65,6 +80,27 @@ export function authRouter(ctx: Ctx) {
     await writeAudit(ctx.db, { userId: user.id, role: user.role, label: user.username, ip, requestId: req.requestId }, { action: 'auth.login', entityType: 'User', entityId: user.id });
     setSessionCookie(ctx, res, token);
     res.json(await meResponse(ctx, { ...session, user }));
+  });
+
+  // Captains: email me a code, then sign in with it.
+  // Generous per IP: at an office event every captain shares one Wi-Fi address. Per-captain
+  // limits (one code per 30 s, 8 an hour) are enforced in login-codes.ts.
+  const codeLimiter = rateLimit({ windowMs: 60_000, limit: ctx.config.isTest ? 10_000 : 60, standardHeaders: 'draft-8', legacyHeaders: false });
+  r.post('/code/request', codeLimiter, async (req, res) => {
+    const { email } = body(z.object({ email: z.string().trim().toLowerCase().email('Enter your email address').max(200) }), req);
+    await requestLoginCode(ctx, email, { ip: req.ip });
+    res.json({ ok: true });
+  });
+  r.post('/code/verify', limiter, async (req, res) => {
+    const { email, code } = body(z.object({ email: z.string().trim().toLowerCase().max(200), code: z.string().trim().min(1, 'Enter the 6-digit code').max(12) }), req);
+    const user = await verifyLoginCode(ctx, email, code, { ip: req.ip });
+    await startSession(req, res, user, 'auth.loginCode');
+  });
+  // Admin-issued one-time sign-in link (the fallback when email is not available).
+  r.post('/link', limiter, async (req, res) => {
+    const { token } = body(z.object({ token: z.string().trim().min(20).max(100) }), req);
+    const user = await consumeSignInLink(ctx, token);
+    await startSession(req, res, user, 'auth.loginLink');
   });
 
   r.post('/logout', async (req, res) => {

@@ -1,4 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
+import { createSession, sessionCookieName } from '../../src/server/auth/sessions';
+import type { Ctx } from '../../src/server/domain/context';
 
 export const ORIGIN = 'http://localhost:5173';
 
@@ -41,6 +43,19 @@ export class TestClient {
       json = text;
     }
     return { status: res.status, json, headers: res.headers, text };
+  }
+
+  /**
+   * Sign in as a user directly (captains have no password; the emailed-code flow
+   * itself is covered in login-code.test.ts).
+   */
+  async loginAs(ctx: Ctx, userId: string) {
+    const { token } = await createSession(ctx.db, ctx.config, userId, {});
+    this.cookies.set(sessionCookieName(ctx.config), token);
+    const me = await this.req('GET', '/api/auth/me');
+    if (me.status !== 200) throw new Error(`session failed ${me.status}`);
+    this.csrf = me.json.csrfToken;
+    return me.json;
   }
 
   async login(username: string, password: string) {

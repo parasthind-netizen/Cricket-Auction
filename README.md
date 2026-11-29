@@ -87,10 +87,10 @@ npm run dev
 
 Open **http://localhost:5173**.
 
-| Demo login (development only) | Username | Password |
+| Demo login (development only) | Sign in with | |
 |---|---|---|
-| HR admin | `admin@techsarasolutions.com` | `DemoAdmin2026` |
-| Captains | `captain1` … `captain6` | `DemoCaptain2026` |
+| HR admin | `admin@techsarasolutions.com` | password `DemoAdmin2026` (Organiser sign-in) |
+| Captains | `captain1@example.com` … `captain6@example.com` | 6-digit code, printed in the `npm run dev` console (no real email is sent locally) |
 
 The demo seed refuses to run with `NODE_ENV=production`. The audience link is printed by the seed and is always available under **Admin → Audience Display** (with a QR code and a "Open projector mode" button).
 

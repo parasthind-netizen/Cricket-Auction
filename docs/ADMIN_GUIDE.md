@@ -66,17 +66,19 @@ You can also **Add player**, **Edit**, **Archive** and **Export** from this page
 
 ## 6. Create captains
 
-1. Go to **Captains → Add captain** and enter the captain's **name** and **email**. The **login ID** defaults to the email address (you can change it).
-2. If email is set up (see *Set up email* below), leave **Email the login details** on and click **Create & email login**. The captain receives a welcome email with their login ID, temporary password and the link to the auction app. If the email fails, the screen says why and shows the password so you can share it yourself.
-3. The **temporary password is also shown once** on screen. The captain must choose a new password at first sign-in.
+Captains have **no password**. They sign in with their email: the sign-in page emails them a **6-digit code** (valid 10 minutes, one use), they type it and they are in.
+
+1. Go to **Captains → Add captain** and enter the captain's **name** and **email** (each captain needs their own email).
+2. If email is set up (see *Set up email* below), leave **Email an invite** on and click **Add & email invite**. The captain gets a short welcome email with the link to the auction app and how to sign in. If the email fails, the screen says why; the captain can still sign in once email works.
 3. Assign the captain to a team, either with the **Team in selected event** dropdown or on the Teams page.
-4. **Email login** sends a captain a fresh temporary password with their login ID and the app link (for example if they lost the first email). Their old password stops working only once the email has actually been sent.
-5. **Reset link** creates a one-time link, valid for 24 hours, if a captain forgets their password.
-6. **Sign out** ends all of a captain's sessions. **Deactivate** blocks the account. Both take effect on live screens immediately.
+4. **Edit** changes a captain's name or sign-in email. Captains added before this change, or without an email, show "No email — click Edit" and must get an email before they can sign in.
+5. **Email invite** sends the welcome email again.
+6. **Sign-in link** is the fallback if email is not working on the day: it creates a one-time link (valid 12 hours) that signs the captain straight in. Share it privately (chat or in person).
+7. **Sign out** ends all of a captain's sessions. **Deactivate** blocks the account. Both take effect on live screens immediately.
 
 ### Set up email (SMTP)
 
-**Settings → Email (SMTP)** holds the mailbox that sends login details. It starts filled in for the company Google Workspace mailbox (`smtp.gmail.com`, port 587, `nishtha.arora@techsarasolutions.com`); you only add the password.
+**Settings → Email (SMTP)** holds the mailbox that sends captain invites and sign-in codes. Captains cannot sign in without it (except with a sign-in link), so set it up and send a test before the event. It starts filled in for the company Google Workspace mailbox (`smtp.gmail.com`, port 587, `nishtha.arora@techsarasolutions.com`); you only add the password.
 
 1. For Google Workspace / Gmail, create an **App Password** for the mailbox (Google Account → Security → 2-Step Verification → App passwords) and paste it into **SMTP password / app password**. The normal account password does not work.
 2. Switch on **Send emails** and click **Save email settings**. The password is stored encrypted and never shown again (leave the field blank to keep it).
@@ -230,9 +232,9 @@ Go to **Reports**, choose a report and preview it. Then download **CSV** or **XL
 
 ## What captains see
 
-- Their team, remaining purse and squad size; the current player; and one status card that says in plain words what is happening (**You're the highest bidder**, **You've been outbid — bid X to take the lead**, **Opening bid**, **Bidding is paused**) with the current price, the countdown and the last few bids.
-- On phones the bid controls stay at the bottom of the screen (thumb reach); on laptops the bidding sits on the left and every team's purse on the right.
-- One big button showing the amount they will bid, for example **"Bid 250 pts"**. With jump bids on (the default), quick buttons above it offer higher amounts (e.g. **250 / 300 / 400 / 500**) and **+ Custom amount** opens a box for any other amount; amounts must be in steps of the increment and within their budget. Turn jump bids off in Auctions → Bidding & budget rules if you want fixed steps only. When bidding is not possible the button is disabled, with the reason underneath:
+- A deliberately simple screen, the same on phones and laptops: the **player's photo** inside the countdown ring, the **player's name**, and one big **3D Bid button** showing the exact amount, for example **"Bid 250 pts"**. Under the button, one line says what is happening (e.g. "Oracle leads at ₹35,000"). When they lead, the button turns gold: **"You're leading"**.
+- A slim line at the top shows their team, purse left and squad size. **More** (☰) opens their squad, every team's purse and the results.
+- With jump bids on (the default), **Bid a higher amount** opens quick amounts (e.g. **250 / 300 / 400 / 500**) and a box for any other amount; amounts must be in steps of the increment and within their budget. Turn jump bids off in Auctions → Bidding & budget rules if you want fixed steps only. When bidding is not possible the button is disabled, with the reason underneath:
 
 | Reason shown under the button | When |
 |---|---|
@@ -267,7 +269,7 @@ The audience cannot bid or control anything. It only receives the fields you pub
 ## Pre-event rehearsal checklist
 
 - [ ] Duplicate the real event's configuration into a **practice event** and run a full mock auction: several players, including one unsold, one cancelled lot, one unsold round and one sale correction.
-- [ ] Every captain signs in **on their own phone**, changes the temporary password, and places a practice bid.
+- [ ] Every captain signs in **on their own phone** with their email and the emailed code, and places a practice bid.
 - [ ] Projector computer: open projector mode, **enable sound**, go fullscreen, check speaker volume and the visibility of text from the back of the room.
 - [ ] Check the venue **Wi-Fi** with phones on it. Captains should be on reliable Wi-Fi or mobile data.
 - [ ] Confirm the **audience link** opens on a phone and the projector, and the **PIN** works (if used). Rotate the link if it was shared too widely.

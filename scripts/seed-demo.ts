@@ -15,7 +15,8 @@ import { createTeam } from '../src/server/services/teams';
 import { createUser } from '../src/server/services/users';
 
 export const DEMO_ADMIN = { username: PRIMARY_ADMIN_USERNAME, password: 'DemoAdmin2026' };
-export const DEMO_CAPTAIN_PASSWORD = 'DemoCaptain2026';
+/** Demo captains sign in with these emails; the code appears in the dev console (MAIL_TRANSPORT=log). */
+export const demoCaptainEmail = (n: number) => `captain${n}@example.com`;
 
 const FIRST = ['Aarav', 'Vihaan', 'Ishaan', 'Kabir', 'Reyansh', 'Arjun', 'Advait', 'Dhruv', 'Ananya', 'Diya', 'Meera', 'Saanvi', 'Riya', 'Kiara', 'Tara', 'Nisha', 'Rohan', 'Karan', 'Neel', 'Yash', 'Aditi', 'Pooja', 'Sneha', 'Ira'];
 const LAST = ['Mehra', 'Kulkarni', 'Iyer', 'Bhatt', 'Desai', 'Nair', 'Joshi', 'Rao', 'Malhotra', 'Sethi', 'Chawla', 'Pillai', 'Banerjee', 'Gill', 'Kapoor', 'Menon', 'Shetty', 'Trivedi', 'Ahuja', 'Saxena'];
@@ -43,6 +44,10 @@ export async function seedDemo(databaseUrl: string, log = console.log) {
     if (legacy?.displayName === 'HR Admin (demo)' && !(await db.user.findUnique({ where: { username: DEMO_ADMIN.username } }))) {
       await db.user.update({ where: { id: legacy.id }, data: { username: DEMO_ADMIN.username } });
       log(`Demo admin login renamed to ${DEMO_ADMIN.username}`);
+    }
+    // Older dev databases: demo captains had passwords only; give them their sign-in emails.
+    for (let n = 1; n <= TEAMS.length; n++) {
+      await db.user.updateMany({ where: { username: `captain${n}`, role: 'CAPTAIN', email: null }, data: { email: demoCaptainEmail(n), mustChangePassword: false } });
     }
     if ((await db.user.count()) > 0) {
       log('Database already has users; demo seed skipped.');
@@ -78,7 +83,7 @@ export async function seedDemo(databaseUrl: string, log = console.log) {
 
     const auction = await createAuction(ctx, adminActor, { name: 'TPL Season 1 — Player Auction', season: '2026', description: 'Demo event with fictional players.' });
     for (let t = 0; t < TEAMS.length; t++) {
-      const { user } = await createUser(ctx, adminActor, { username: `captain${t + 1}`, displayName: `Captain ${TEAMS[t]!.name.split(' ')[1]}`, role: 'CAPTAIN', password: DEMO_CAPTAIN_PASSWORD }, { mustChange: false });
+      const { user } = await createUser(ctx, adminActor, { username: `captain${t + 1}`, email: demoCaptainEmail(t + 1), displayName: `Captain ${TEAMS[t]!.name.split(' ')[1]}`, role: 'CAPTAIN' });
       await createTeam(ctx, adminActor, auction.id, { ...TEAMS[t]!, initialBudget: 10_000, captainUserId: user.id, sortOrder: t });
     }
     await enrollPlayers(ctx, adminActor, auction.id, playerIds);
@@ -86,7 +91,7 @@ export async function seedDemo(databaseUrl: string, log = console.log) {
     const link = await getAudienceLinkForAdmin(ctx, auction.id);
     log('Demo data loaded (development only):');
     log(`  Admin:     ${DEMO_ADMIN.username} / ${DEMO_ADMIN.password}`);
-    log(`  Captains:  captain1..captain6 / ${DEMO_CAPTAIN_PASSWORD}`);
+    log(`  Captains:  ${demoCaptainEmail(1)} … ${demoCaptainEmail(6)}: sign in with the email, the code is printed in this console`);
     if (link.active) log(`  Audience:  ${link.url}`);
   } finally {
     await db.$disconnect();

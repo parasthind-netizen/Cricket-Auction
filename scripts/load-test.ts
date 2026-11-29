@@ -56,6 +56,12 @@ class Http {
     this.csrf = me.csrfToken;
     return me;
   }
+  /** Captains have no password: sign in with an admin-issued one-time link. */
+  async linkLogin(url: string) {
+    const me = await this.req('POST', '/api/auth/link', { token: url.split('#')[1] });
+    this.csrf = me.csrfToken;
+    return me;
+  }
 }
 
 const pct = (arr: number[], p: number) => {
@@ -93,12 +99,11 @@ async function main() {
   const captains: Array<{ http: Http; userId: string; teamId: string }> = [];
   for (let i = 0; i < CAPTAINS; i++) {
     const username = `load-${tag}-${i}`;
-    const created = await admin.req('POST', '/api/admin/users', { username, displayName: `Load Captain ${i + 1}`, role: 'CAPTAIN', password: 'TempLoadPass1' });
+    const created = await admin.req('POST', '/api/admin/users', { username, email: `${username}@example.com`, displayName: `Load Captain ${i + 1}`, role: 'CAPTAIN' });
     const team = await admin.req('POST', `/api/admin/auctions/${auction.id}/teams`, { name: `Load Team ${i + 1}`, shortName: `L${i + 1}`, primaryColor: '#1d4ed8', secondaryColor: '#fde68a', initialBudget: 1_000_000, captainUserId: created.user.id });
     const h = new Http();
-    await h.login(username, 'TempLoadPass1');
-    await h.req('POST', '/api/auth/change-password', { currentPassword: 'TempLoadPass1', newPassword: 'LoadTestPass99' });
-    await h.login(username, 'LoadTestPass99');
+    const link = await admin.req('POST', `/api/admin/users/${created.user.id}/sign-in-link`);
+    await h.linkLogin(link.url);
     captains.push({ http: h, userId: created.user.id, teamId: team.id });
   }
   const players = [];

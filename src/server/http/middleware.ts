@@ -90,7 +90,8 @@ export function requireUser(...roles: Array<'ADMIN' | 'CAPTAIN'>): RequestHandle
   return (req, _res, next) => {
     if (!req.auth) throw new AppError('UNAUTHENTICATED', 'Please sign in');
     if (roles.length && !roles.includes(req.auth.user.role)) throw forbidden();
-    if (req.auth.user.mustChangePassword && !PASSWORD_CHANGE_ALLOWED.includes(req.originalUrl.split('?')[0]!)) {
+    // Captains have no password (they sign in with emailed codes), so only admins can be held here.
+    if (req.auth.user.mustChangePassword && req.auth.user.role !== 'CAPTAIN' && !PASSWORD_CHANGE_ALLOWED.includes(req.originalUrl.split('?')[0]!)) {
       throw new AppError('PASSWORD_CHANGE_REQUIRED', 'Change your temporary password to continue');
     }
     next();

@@ -32,7 +32,10 @@ Object.assign(process.env, {
   PORT: String(port),
   // Browser tests never send real email: messages are captured in memory.
   MAIL_TRANSPORT: 'log',
+  // Browser tests read captains' sign-in codes from here.
+  MAIL_LOG_FILE: './.data/e2e-mail.jsonl',
 });
+fs.rmSync('.data/e2e-mail.jsonl', { force: true });
 await seedDemo(databaseUrl, (m) => console.log(`[seed] ${m}`));
 
 const { loadConfig } = await import('../src/server/config');

@@ -18,6 +18,8 @@ Legend: **[x]** done and verified by a check that ran · **[~]** implemented, no
 
 ## Server
 - [x] Auth: Argon2id, DB sessions (hashed tokens, idle + absolute expiry), throttling, logout, password change, forced change for temporary credentials, admin reset links
+- [x] Captains passwordless: 6-digit emailed sign-in codes (HMAC-stored, 10 min, one use, 5 tries, resend limits; no account enumeration) and admin one-time sign-in links; captain password sign-in refused (integration + browser tests)
+- [x] Email (SMTP) settings with encrypted password, test email, captain invites
 - [x] CSRF header + origin checks, security headers (CSP, HSTS in prod), request IDs, structured logs with token/cookie redaction
 - [x] Admin API: settings, users/captains, players (CRUD, archive, photos with re-encode), CSV/XLSX import preview → atomic commit, export, teams, templates, enrollments, audience link/QR/PIN/rotate/revoke, Sound Studio, reports, audit, status
 - [x] Captain and public (audience) APIs with allowlisted projections; access-controlled media

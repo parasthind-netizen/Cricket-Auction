@@ -235,6 +235,64 @@ body {
   animation: confetti-fall 2.8s ease-in forwards;
 }
 
+/* ---------- captain 3D bid button ---------- */
+/* A chunky, tactile button: a coloured face sitting on a darker edge. Pressing
+   pushes the face down onto the edge. Gold when you are leading, grey when
+   bidding is not possible. */
+.btn-3d {
+  --face: linear-gradient(180deg, #6ee7b7 0%, #10b981 52%, #059669 100%);
+  --edge: #047857;
+  position: relative;
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  border-radius: 1.75rem;
+  background: var(--face);
+  color: #022c1f;
+  box-shadow:
+    0 10px 0 var(--edge),
+    0 20px 36px rgb(0 0 0 / 0.5),
+    inset 0 2px 0 rgb(255 255 255 / 0.6),
+    inset 0 -4px 0 rgb(0 0 0 / 0.12);
+  transform: translateY(0);
+  transition: transform 90ms ease, box-shadow 90ms ease, filter 150ms ease;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+}
+.btn-3d::before {
+  content: '';
+  position: absolute;
+  inset: 6px 14px auto;
+  height: 38%;
+  border-radius: 1.25rem 1.25rem 2rem 2rem;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.45), rgb(255 255 255 / 0));
+  pointer-events: none;
+}
+.btn-3d:hover:not(:disabled) { filter: brightness(1.06); }
+.btn-3d:active:not(:disabled) {
+  transform: translateY(8px);
+  box-shadow:
+    0 2px 0 var(--edge),
+    0 6px 14px rgb(0 0 0 / 0.45),
+    inset 0 2px 0 rgb(255 255 255 / 0.5);
+}
+.btn-3d:focus-visible { outline: 3px solid #fde68a; outline-offset: 8px; }
+.btn-3d:disabled {
+  cursor: not-allowed;
+  --face: linear-gradient(180deg, #64748b 0%, #475569 55%, #334155 100%);
+  --edge: #1e293b;
+  color: #e2e8f0;
+}
+.btn-3d[data-tone='leading'] {
+  --face: linear-gradient(180deg, #fef3c7 0%, #f5c542 52%, #d39e1a 100%);
+  --edge: #8a5f05;
+  color: #3b2a02;
+}
+
 /* ---------- results reveal ---------- */
 @keyframes reveal-in {
   from { opacity: 0; transform: translateY(28px) scale(0.94); filter: blur(10px); }

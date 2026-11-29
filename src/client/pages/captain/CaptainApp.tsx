@@ -5,7 +5,7 @@ import clsx from 'clsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
-import { Gavel, LogOut } from 'lucide-react';
+import { Gavel, Loader2, LogOut, Menu } from 'lucide-react';
 import { BID_BLOCK_MESSAGES, bidEligibility, checkBidAmount, quickBidAmounts, reservedFunds } from '@shared/rules';
 import type { LiveSnapshot } from '@shared/types';
 import { ROLE_LABELS } from '@shared/types';
@@ -16,8 +16,8 @@ import { playEffect, useAudioSync } from '../../lib/effects';
 import { newKey } from '../../lib/keys';
 import { useCountdown, useLiveAuction, useRosters } from '../../lib/live';
 import { Wordmark } from '../../components/brand';
-import { Avatar, ConnectionPill, Countdown, moneyOf, PlayerCard, ResultBanner, SoundControls, TeamBudgetGrid, TeamChip } from '../../components/live-widgets';
-import { Bump, Button, Card, EmptyState, LoadingBlock, StatusBadge, Tabs } from '../../components/ui';
+import { Avatar, ConnectionPill, moneyOf, ResultBanner, SoundControls, TeamBudgetGrid, TeamChip } from '../../components/live-widgets';
+import { Button, Card, EmptyState, LoadingBlock, Modal, StatusBadge, Tabs } from '../../components/ui';
 
 interface CaptainAuction {
   auctionId: string;
@@ -49,11 +49,6 @@ function Shell({ children, right }: { children: React.ReactNode; right?: React.R
         </Link>
         <div className="flex items-center gap-1.5">
           {right}
-          <span className="hidden sm:block">
-            <Button size="sm" variant="ghost" onClick={() => navigate('/change-password')}>
-              Password
-            </Button>
-          </span>
           <Button size="sm" variant="ghost" aria-label={`Sign out ${me?.user.displayName ?? ''}`} icon={<LogOut className="size-4" />} onClick={() => void logout().then(() => navigate('/login'))} />
         </div>
       </header>
@@ -120,6 +115,7 @@ function CaptainLive() {
   useAudioSync(s);
   const remaining = useCountdown(s?.lot, live.receivedAt, live.rtt);
   const rosters = useRosters(auctionId, s?.rostersVersion, 'captain');
+  const [moreOpen, setMoreOpen] = useState(false);
 
   if (live.conn === 'error' || live.conn === 'revoked') {
     return (
@@ -137,30 +133,32 @@ function CaptainLive() {
   const money = moneyOf(s);
 
   return (
-    <Shell right={<><ConnectionPill conn={live.conn} synced={live.synced} /><SoundControls compact /></>}>
+    <Shell
+      right={
+        <>
+          <ConnectionPill conn={live.conn} synced={live.synced} />
+          <SoundControls compact />
+          <Button size="sm" variant="ghost" icon={<Menu className="size-4" />} onClick={() => setMoreOpen(true)} aria-label="More: my squad, teams and results">
+            <span className="hidden sm:inline">More</span>
+          </Button>
+        </>
+      }
+    >
       {team && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-navy-900/80 px-4 py-3">
-          <TeamChip team={team} />
-          <div className="flex gap-4 text-right">
-            <div>
-              <div className="text-[10px] uppercase tracking-wide text-slate-400">Purse left</div>
-              <div className="tabular text-lg font-extrabold text-emerald-300">{money(team.remaining)}</div>
-            </div>
-            <div>
-              <div className="text-[10px] uppercase tracking-wide text-slate-400">Squad</div>
-              <div className="tabular text-lg font-extrabold text-white">{team.squadCount}/{team.maxSquadSize}</div>
-            </div>
-          </div>
-        </div>
+        <p className="mb-2 text-center text-xs text-slate-400">
+          <span className="font-semibold text-slate-200">{team.name}</span> · <span className="tabular">{money(team.remaining)}</span> left · squad <span className="tabular">{team.squadCount}/{team.maxSquadSize}</span>
+        </p>
       )}
-      <Tabs
-        tabs={[
-          { value: 'bid', label: 'Live', content: <BidTab s={s} live={live} remaining={remaining} celebrate={celebrate} /> },
-          { value: 'squad', label: 'My Squad', content: <SquadTab s={s} teamId={live.myTeamId} rosters={rosters} /> },
-          { value: 'teams', label: 'All Teams', content: <TeamsTab s={s} rosters={rosters} myTeamId={live.myTeamId} /> },
-          { value: 'results', label: 'Results', content: <ResultsTab s={s} /> },
-        ]}
-      />
+      <BidTab s={s} live={live} remaining={remaining} celebrate={celebrate} />
+      <Modal open={moreOpen} onOpenChange={setMoreOpen} title={team?.name ?? 'Auction'} description="Your squad, every team's purse, and the results so far." wide>
+        <Tabs
+          tabs={[
+            { value: 'squad', label: 'My Squad', content: <SquadTab s={s} teamId={live.myTeamId} rosters={rosters} /> },
+            { value: 'teams', label: 'All Teams', content: <TeamsTab s={s} rosters={rosters} myTeamId={live.myTeamId} /> },
+            { value: 'results', label: 'Results', content: <ResultsTab s={s} /> },
+          ]}
+        />
+      </Modal>
     </Shell>
   );
 }
@@ -244,173 +242,132 @@ function BidTab({ s, live, remaining, celebrate }: { s: LiveSnapshot; live: Live
   }
 
   const mine = !!team && lot.leadingTeamId === team.id;
-  const iBidThisLot = !!team && lot.recentBids.some((x) => x.teamId === team.id);
-  const paused = lot.status === 'PAUSED' || s.auction.status === 'PAUSED';
-  const state: 'paused' | 'leading' | 'outbid' | 'other' | 'open' = paused ? 'paused' : mine ? 'leading' : leader ? (iBidThisLot ? 'outbid' : 'other') : 'open';
-  const tone = {
-    paused: 'border-amber-400/40 from-amber-500/15',
-    leading: 'border-emerald-400/60 from-emerald-500/20',
-    outbid: 'border-rose-400/50 from-rose-500/15',
-    other: 'border-gold-400/40 from-gold-400/10',
-    open: 'border-white/10 from-white/[0.04]',
-  }[state];
-  const headline = {
-    paused: 'Bidding is paused',
-    leading: "You're the highest bidder",
-    outbid: "You've been outbid",
-    other: `${leader?.name ?? 'Another team'} is leading`,
-    open: 'Opening bid',
-  }[state];
-  const subline =
-    state === 'leading'
-      ? 'Hold on — if nobody bids higher, the player is yours.'
-      : state === 'paused'
-        ? 'Wait for the auctioneer to resume.'
-        : state === 'open'
-          ? 'No bids yet. Be the first!'
-          : elig.ok
-            ? `Bid ${money(elig.amount)} to take the lead.`
-            : '';
+  const status = blocked ?? (leader ? `${leader.name} leads at ${money(lot.highestAmount)}` : `Opening bid · ${money(lot.basePrice)}`);
+
   return (
-    <div className={clsx('lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-5', jump ? 'pb-56 lg:pb-0' : 'pb-32 lg:pb-0')}>
-      <div className="space-y-3">
-        {/* Player: compact on phones, full card on laptops. */}
-        <Card className="p-3 lg:p-5">
-          <div className="lg:hidden">
-            <div className="flex items-center gap-3">
-              <Avatar name={lot.playerName} photoUrl={lot.photoUrl} role={lot.role} size={56} />
-              <div className="min-w-0">
-                <div className="display truncate text-xl font-black uppercase leading-tight text-white">{lot.playerName}</div>
-                <div className="text-sm text-slate-300">
-                  {ROLE_LABELS[lot.role]} · base <span className="tabular font-bold text-gold-300">{money(lot.basePrice)}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div className="hidden lg:block">
-            <PlayerCard lot={lot} money={money} />
-          </div>
-        </Card>
+    <div className="mx-auto flex w-full max-w-md flex-col items-center pb-8 pt-2 text-center">
+      <PhotoTimer lot={lot} remaining={remaining} total={Math.max(s.rules.playerTimerSec, Math.ceil((lot.remainingMs ?? 0) / 1000))} />
+      <h1 className="display mt-5 max-w-full break-words text-3xl font-black uppercase leading-tight text-white sm:text-4xl">{lot.playerName}</h1>
 
-        {/* What is happening, in one glance. */}
-        <div className={clsx('rounded-2xl border bg-gradient-to-br to-transparent p-4', tone)} data-testid="bid-state" data-state={state}>
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-sm font-bold text-white">{headline}</div>
-              <div className="tabular display mt-0.5 truncate text-4xl font-black lg:text-5xl" aria-live="polite">
-                <Bump value={lot.highestAmount}>
-                  <span className={state === 'leading' ? 'text-emerald-300' : 'text-gold-shine'}>{money(lot.highestAmount ?? lot.basePrice)}</span>
-                </Bump>
-              </div>
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-300">
-                {state === 'outbid' && leader && <TeamChip team={leader} size="sm" />}
-                <span>{subline}</span>
-              </div>
-            </div>
-            <Countdown remainingMs={remaining} total={s.rules.playerTimerSec} status={lot.status} size={92} />
-          </div>
-          {lot.recentBids.length > 0 && (
-            <ol className="mt-3 flex gap-1.5 overflow-x-auto pb-0.5 text-xs" aria-label="Recent bids">
-              {lot.recentBids.slice(0, 4).map((x) => {
-                const t = s.teams.find((y) => y.id === x.teamId);
-                return (
-                  <li key={x.sequence} className={clsx('tabular shrink-0 rounded-full border px-2.5 py-1', x.teamId === team?.id ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-100' : 'border-white/10 bg-white/[0.05] text-slate-300')}>
-                    {x.teamId === team?.id ? 'You' : (t?.shortName ?? t?.name)} · <span className="font-bold">{money(x.amount)}</span>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </div>
-
-        {/* Bid controls: a bar fixed to the bottom on phones (thumb reach), an inline card on laptops. */}
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-navy-950/85 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_40px_rgb(0_0_0/0.45)] backdrop-blur-xl lg:static lg:z-auto lg:rounded-2xl lg:border lg:bg-white/[0.03] lg:p-4 lg:shadow-none">
-          <div className="mx-auto max-w-5xl">
-            {jump && options.length > 0 && !blocked?.startsWith('Offline') && (
-              <div className="mb-2">
-                <div className="flex gap-2" role="group" aria-label="Choose bid amount">
-                  {options.map((v) => (
-                    <button
-                      key={v}
-                      type="button"
-                      aria-pressed={amount === v}
-                      onClick={() => {
-                        audio.click();
-                        setChosen(v === elig.amount ? null : v);
-                        setCustom('');
-                      }}
-                      className={clsx(
-                        'tabular min-w-0 flex-1 rounded-xl border px-1 py-2.5 text-sm font-bold transition-colors',
-                        amount === v ? 'border-emerald-400 bg-emerald-500/20 text-emerald-100' : 'border-white/15 bg-navy-900 text-slate-200 hover:bg-white/5',
-                      )}
-                    >
-                      {money(v)}
-                    </button>
-                  ))}
-                </div>
-                {showCustom || custom ? (
-                  <label className="mt-2 flex items-center gap-2 text-sm text-slate-300">
-                    Custom
-                    <input
-                      type="number"
-                      inputMode="numeric"
-                      min={elig.amount ?? undefined}
-                      max={elig.maxBid}
-                      step={s.rules.fixedIncrement}
-                      value={custom}
-                      placeholder={String(elig.amount ?? '')}
-                      autoFocus={showCustom && !custom}
-                      onChange={(e) => {
-                        setCustom(e.target.value);
-                        setChosen(e.target.value === '' ? null : Number(e.target.value));
-                      }}
-                      className="tabular h-10 min-w-0 flex-1 rounded-xl border border-white/15 bg-navy-950 px-3 text-white focus:border-emerald-400 focus:outline-none"
-                      aria-label="Other bid amount"
-                    />
-                  </label>
-                ) : (
-                  <button type="button" className="mt-1.5 text-sm font-semibold text-emerald-300 hover:underline" onClick={() => setShowCustom(true)}>
-                    + Custom amount
-                  </button>
-                )}
-              </div>
-            )}
-            <Button
-              variant={blocked ? 'secondary' : 'primary'}
-              size="xl"
-              className="h-16 w-full text-xl"
-              disabled={!!blocked}
-              loading={inFlight}
-              icon={!inFlight ? <Gavel className="size-6" /> : undefined}
-              onClick={bid}
-              aria-describedby="bid-status"
-              data-testid="bid-button"
-            >
+      <div className="mt-8 w-full px-1">
+        <button
+          type="button"
+          className="btn-3d h-24 sm:h-28"
+          data-tone={mine ? 'leading' : undefined}
+          disabled={!!blocked || inFlight}
+          onClick={() => {
+            audio.click();
+            void bid();
+          }}
+          aria-describedby="bid-status"
+          data-testid="bid-button"
+        >
+          {inFlight ? (
+            <Loader2 className="size-9 animate-spin" aria-label="Sending your bid" />
+          ) : mine ? (
+            <>
+              <span className="text-xs font-extrabold uppercase tracking-[0.3em]">You're leading</span>
+              <span className="tabular display text-3xl font-black sm:text-4xl">{money(lot.highestAmount)}</span>
+            </>
+          ) : (
+            <span className="tabular display flex items-center gap-3 text-3xl font-black sm:text-4xl">
+              <Gavel className="size-8 shrink-0" aria-hidden />
               {amount !== null ? `Bid ${money(amount)}` : 'Bid'}
-            </Button>
-            <p id="bid-status" className="mt-1.5 text-center text-sm text-slate-300" aria-live="polite">
-              {blocked ?? (team ? `Max you can bid now: ${money(elig.maxBid)}` : '')}
-            </p>
-          </div>
-        </div>
-      </div>
+            </span>
+          )}
+        </button>
+        <p id="bid-status" className="mt-5 min-h-6 text-sm text-slate-300" aria-live="polite">
+          {status}
+        </p>
 
-      {/* Laptops: every team's purse at a glance, beside the bidding. */}
-      <aside className="hidden space-y-2 lg:block" aria-label="Teams">
-        <div className="px-1 text-xs font-bold uppercase tracking-[0.2em] text-slate-400">Teams · purse left</div>
-        {s.teams.map((t) => (
-          <div key={t.id} className={clsx('rounded-xl border px-3 py-2', t.id === lot.leadingTeamId ? 'border-gold-400/60 bg-gold-400/10' : t.id === team?.id ? 'border-emerald-400/40 bg-emerald-500/10' : 'border-white/10 bg-white/[0.03]')}>
-            <div className="flex items-center justify-between gap-2">
-              <TeamChip team={t} size="sm" className="min-w-0" />
-              <span className="tabular text-xs font-bold text-slate-300">{t.squadCount}/{t.maxSquadSize}</span>
+        {jump && options.length > 0 && !blocked?.startsWith('Offline') && (
+          showCustom || chosen !== null ? (
+            <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-left">
+              <div className="flex gap-2" role="group" aria-label="Choose bid amount">
+                {options.map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={amount === v}
+                    onClick={() => {
+                      audio.click();
+                      setChosen(v === elig.amount ? null : v);
+                      setCustom('');
+                    }}
+                    className={clsx(
+                      'tabular min-w-0 flex-1 rounded-xl border px-1 py-2.5 text-sm font-bold transition-colors',
+                      amount === v ? 'border-emerald-400 bg-emerald-500/20 text-emerald-100' : 'border-white/15 bg-navy-900 text-slate-200 hover:bg-white/5',
+                    )}
+                  >
+                    {money(v)}
+                  </button>
+                ))}
+              </div>
+              <label className="mt-2 flex items-center gap-2 text-sm text-slate-300">
+                Other
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={elig.amount ?? undefined}
+                  max={elig.maxBid}
+                  step={s.rules.fixedIncrement}
+                  value={custom}
+                  placeholder={String(elig.amount ?? '')}
+                  onChange={(e) => {
+                    setCustom(e.target.value);
+                    setChosen(e.target.value === '' ? null : Number(e.target.value));
+                  }}
+                  className="tabular h-10 min-w-0 flex-1 rounded-xl border border-white/15 bg-navy-950 px-3 text-white focus:border-emerald-400 focus:outline-none"
+                  aria-label="Other bid amount"
+                />
+              </label>
+              {amountProblem && <p className="mt-2 text-xs text-amber-200">{amountProblem}</p>}
             </div>
-            <div className="mt-0.5 flex items-baseline justify-between gap-2">
-              <span className="tabular font-extrabold text-white">{money(t.remaining)}</span>
-              <span className="tabular text-[11px] text-slate-400">{t.id === lot.leadingTeamId ? `leading ${money(lot.highestAmount)}` : t.id === team?.id ? 'your team' : `max ${money(t.maxBid)}`}</span>
-            </div>
-          </div>
-        ))}
-      </aside>
+          ) : (
+            <button type="button" className="mt-1 text-sm font-semibold text-emerald-300 hover:underline" onClick={() => setShowCustom(true)}>
+              Bid a higher amount
+            </button>
+          )
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The player's photo inside the countdown ring: one picture, two answers (who and how long). */
+function PhotoTimer({ lot, remaining, total }: { lot: NonNullable<LiveSnapshot['lot']>; remaining: number | null; total: number }) {
+  const size = typeof window !== 'undefined' && window.innerWidth >= 640 ? 220 : 184;
+  const stroke = 9;
+  const r = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * r;
+  const secs = remaining === null ? null : Math.max(0, Math.ceil(remaining / 1000));
+  const paused = lot.status === 'PAUSED';
+  const frac = remaining === null ? 1 : Math.max(0, Math.min(1, remaining / Math.max(1, total * 1000)));
+  const color = paused ? '#94a3b8' : secs !== null && secs <= 5 ? '#fb7185' : secs !== null && secs <= 10 ? '#fbbf24' : '#34d399';
+  const inset = stroke + 7;
+  return (
+    <div className="relative" style={{ width: size, height: size }} role="timer" aria-label={paused ? 'Paused' : secs !== null ? `${secs} seconds left` : 'Timer'}>
+      <svg width={size} height={size} className="absolute inset-0 -rotate-90" aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgb(255 255 255 / 0.1)" strokeWidth={stroke} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - frac)}
+          style={{ transition: 'stroke-dashoffset 0.3s linear, stroke 0.3s' }}
+        />
+      </svg>
+      <div className="absolute" style={{ inset }}>
+        <Avatar name={lot.playerName} photoUrl={lot.photoUrl} role={lot.role} size={size - inset * 2} />
+      </div>
+      <span className="tabular absolute -bottom-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-0.5 text-sm font-black shadow-lg" style={{ background: color, color: '#04121f' }}>
+        {paused ? 'Paused' : secs !== null ? `${secs}s` : '—'}
+      </span>
     </div>
   );
 }

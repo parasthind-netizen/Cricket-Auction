@@ -39,6 +39,8 @@ const envSchema = z.object({
   INSTANCE_ID: z.string().optional(),
   /** smtp = send for real; log = capture in memory (tests/local only, refused in production). */
   MAIL_TRANSPORT: z.enum(['smtp', 'log']).default('smtp'),
+  /** With MAIL_TRANSPORT=log, also append each message to this file (browser tests read sign-in codes from it). */
+  MAIL_LOG_FILE: z.string().optional(),
 });
 
 export type AppConfig = ReturnType<typeof loadConfig>;
@@ -111,5 +113,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     appVersion: e.APP_VERSION,
     instanceId: e.INSTANCE_ID,
     mailTransport: e.MAIL_TRANSPORT,
+    mailLogFile: e.MAIL_TRANSPORT === 'log' && e.MAIL_LOG_FILE ? path.resolve(e.MAIL_LOG_FILE) : null,
   };
 }

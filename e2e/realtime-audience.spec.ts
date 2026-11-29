@@ -8,16 +8,9 @@
  * acknowledgement for the captain). All times come from the same machine clock.
  */
 import { expect, test, type Browser, type BrowserContext, type Page, type WebSocket } from '@playwright/test';
+import { ADMIN, captainEmail, login, loginCaptain } from './helpers';
 
-const ADMIN = { username: 'admin@techsarasolutions.com', password: 'DemoAdmin2026' };
 
-async function login(page: Page, username: string, password: string) {
-  await page.goto('/login');
-  await page.getByLabel('Username').fill(username);
-  await page.getByLabel('Password').fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith('/login'));
-}
 
 async function apiCall(page: Page, method: string, url: string, data: unknown) {
   const me = await (await page.request.get('/api/auth/me')).json();
@@ -185,7 +178,7 @@ test('admin actions and bids reach every audience screen in real time', async ({
   for (const s of screens) await expect(s.getByText(`Realtime ${stamp}`).first()).toBeVisible();
   const captain = await newPage(browser, { viewport: { width: 390, height: 844 }, isMobile: true });
   await watch(captain);
-  await login(captain, 'captain5', 'DemoCaptain2026');
+  await loginCaptain(captain, captainEmail(5));
   await captain.getByRole('link', { name: new RegExp(`Realtime ${stamp}`) }).click();
 
   await admin.goto('/admin/live');
@@ -252,7 +245,7 @@ test('admin actions and bids reach every audience screen in real time', async ({
   for (const s of screens) await expect(s.getByText('Coastal Chargers').first()).toBeVisible();
 
   // 5. Captain bids 2,000 from the phone (jump bid)
-  await captain.getByRole('button', { name: '+ Custom amount' }).click();
+  await captain.getByRole('button', { name: 'Bid a higher amount' }).click();
   await captain.getByLabel('Other bid amount').fill('2000');
   await expect(captain.getByTestId('bid-button')).toHaveText(/Bid 2,000 pts/);
   await step('Captain bids 2,000 from phone', () => captain.getByTestId('bid-button').click(), onScreens('2,000 pts', amount));

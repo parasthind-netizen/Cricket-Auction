@@ -7,7 +7,7 @@ import { Toaster } from 'sonner';
 import { ApiError } from './lib/api';
 import { AuthProvider, useAuth } from './lib/auth';
 import { LoadingBlock } from './components/ui';
-import { ChangePasswordPage, LoginPage, NotFoundPage, ResetPasswordPage } from './pages/auth-pages';
+import { ChangePasswordPage, LinkLoginPage, LoginPage, NotFoundPage, ResetPasswordPage } from './pages/auth-pages';
 
 const AdminApp = lazy(() => import('./pages/admin/AdminApp'));
 const PrintSquadsPage = lazy(() => import('./pages/admin/PrintSquads'));
@@ -58,6 +58,7 @@ function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/login/link" element={<LinkLoginPage />} />
         <Route path="/change-password" element={<ChangePasswordPage />} />
         <Route path="/reset/:token" element={<ResetPasswordPage />} />
         <Route path="/live/:token" element={<AudiencePage />} />

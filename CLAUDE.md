@@ -8,7 +8,7 @@ Guidance for Claude Code (and humans) working in this repository: **Techsara Pre
 |---|---|
 | Install | `npm install` (runs `prisma generate`) |
 | Run everything locally | `npm run dev` — embedded PostgreSQL :54329 (`.data/pg`), migrations, demo seed, API :3000, worker, Vite :5173 |
-| Demo logins (dev only) | `admin@techsarasolutions.com / DemoAdmin2026`, `captain1..captain6 / DemoCaptain2026` |
+| Demo logins (dev only) | Admin: `admin@techsarasolutions.com / DemoAdmin2026` (Organiser sign-in). Captains: `captain1@example.com`…`captain6@example.com`, the emailed code is printed in the dev console (`MAIL_TRANSPORT=log`) |
 | Lint / types | `npm run lint`, `npm run typecheck` |
 | Build | `npm run build` (Vite → `dist/client`, esbuild → `dist/server`) |
 | Unit + integration tests | `npm test` (real PostgreSQL 18 via embedded-postgres on :54330) |
@@ -63,6 +63,8 @@ docs/         ADMIN_GUIDE, AUCTION_RULES, ARCHITECTURE, DEPLOYMENT, LOAD_TEST
 - Local PostgreSQL is started detached with `pg_ctl` (log file, ignored stdio). Spawning it with pipes leaves a wedged server if the parent dies.
 - Session cookie is `__Host-tsa_session` when `COOKIE_SECURE`; audience cookies are `tsa_aud_<auctionId>`. Mutations need `X-CSRF-Token` (from `/api/auth/me`) and an allowed `Origin`.
 - Demo credentials exist only in `scripts/seed-demo.ts`, which refuses `NODE_ENV=production`. Production gets no fixed password.
+- Captains are passwordless: a 6-digit code emailed to them (`src/server/auth/login-codes.ts`) or an admin-issued one-time sign-in link. Password sign-in is refused for captains; admins keep passwords. Throttle captain sign-in per address, not per IP: at the event every captain shares the office Wi-Fi address.
+- `MAIL_TRANSPORT=log` (dev and tests) captures mail instead of sending it; `npm run dev` prints sign-in codes in its console, browser tests read them from `.data/e2e-mail.jsonl`. Production refuses `log`.
 
 ## Status
 

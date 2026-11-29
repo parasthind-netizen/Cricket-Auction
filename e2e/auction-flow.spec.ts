@@ -8,17 +8,9 @@
  */
 import fs from 'node:fs';
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import { ADMIN, captainEmail, login, loginCaptain } from './helpers';
 
-const ADMIN = { username: 'admin@techsarasolutions.com', password: 'DemoAdmin2026' };
-const CAPTAIN_PASSWORD = 'DemoCaptain2026';
 
-async function login(page: Page, username: string, password: string) {
-  await page.goto('/login');
-  await page.getByLabel('Username').fill(username);
-  await page.getByLabel('Password').fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith('/login'));
-}
 
 async function csrf(page: Page): Promise<string> {
   const me = await page.request.get('/api/auth/me');
@@ -80,10 +72,10 @@ test('full live auction flow across admin, captains and projector', async ({ bro
 
   // ---------- Captains: one desktop, one mobile ----------
   const c1 = await newContextPage(browser, { viewport: { width: 1280, height: 800 } });
-  await login(c1, 'captain1', CAPTAIN_PASSWORD);
+  await loginCaptain(c1, captainEmail(1));
   await c1.getByRole('link', { name: new RegExp(`E2E Auction ${stamp}`) }).click();
   const c2 = await newContextPage(browser, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
-  await login(c2, 'captain2', CAPTAIN_PASSWORD);
+  await loginCaptain(c2, captainEmail(2));
   await c2.getByRole('link', { name: new RegExp(`E2E Auction ${stamp}`) }).click();
   await expect(c1.getByText('Alpha Arrows').first()).toBeVisible();
   await expect(c2.getByText('Bravo Bolts').first()).toBeVisible();
@@ -108,6 +100,7 @@ test('full live auction flow across admin, captains and projector', async ({ bro
   const bid2 = c2.getByTestId('bid-button');
   await expect(bid2).toHaveText(/Bid 150 pts/);
   // Jump bids are on by default: quick amounts are offered above the bid button.
+  await c2.getByRole('button', { name: 'Bid a higher amount' }).click();
   await expect(c2.getByRole('group', { name: 'Choose bid amount' }).getByRole('button')).toHaveText(['150 pts', '200 pts', '300 pts', '400 pts']);
   await c2.screenshot({ path: test.info().outputPath('captain-mobile-jump-options.png') });
   await bid2.click();
@@ -147,6 +140,7 @@ test('full live auction flow across admin, captains and projector', async ({ bro
 
   // ---------- Winning roster and budget ----------
   await expect(c2.getByText('9,850 pts').first()).toBeVisible();
+  await c2.getByRole('button', { name: /^More/ }).click();
   await c2.getByRole('tab', { name: 'My Squad' }).click();
   const soldName = (await (await admin.request.get(`/api/admin/auctions/${auction.id}/reports/final-squads?format=json`)).json()).rows.find((r: { role: string }) => r.role !== 'Captain (playing)').player as string;
   await expect(c2.getByText(soldName).first()).toBeVisible();
@@ -167,7 +161,7 @@ test('full live auction flow across admin, captains and projector', async ({ bro
 
 test('captain cannot open admin pages; audience link without session is refused', async ({ browser }) => {
   const cap = await newContextPage(browser);
-  await login(cap, 'captain3', CAPTAIN_PASSWORD);
+  await loginCaptain(cap, captainEmail(3));
   await cap.goto('/admin/live');
   await expect(cap).toHaveURL(/\/captain/);
   const res = await cap.request.get('/api/admin/auctions');

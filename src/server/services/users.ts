@@ -6,11 +6,11 @@ import { isUniqueViolation } from '../db';
 import { AppError, notFound, validation } from '../errors';
 import { hashPassword, temporaryPassword, verifyPassword } from '../auth/passwords';
 import { createResetToken, revokeUserSessions } from '../auth/sessions';
+import { randomToken } from '../crypto';
 import { writeAudit } from '../domain/audit';
 import type { Actor, Ctx } from '../domain/context';
 import { emitEvent, withAuctionTx } from '../domain/tx';
 import { bus } from '../realtime/bus';
-import { sendCaptainLoginEmail } from './email';
 
 export const createUserSchema = z.object({
   username: usernameSchema,
@@ -36,21 +36,29 @@ export function userDto(u: { id: string; username: string; displayName: string; 
 
 export async function createUser(ctx: Ctx, actor: Actor, input: unknown, opts: { mustChange?: boolean } = {}) {
   const data = createUserSchema.parse(input);
-  const tempPassword = data.password ?? temporaryPassword();
+  const captain = data.role === 'CAPTAIN';
+  // Captains have no password: they sign in with a one-time code sent to their email.
+  const email = (data.email ?? (captain && isEmail(data.username) ? data.username : null))?.toLowerCase() ?? null;
+  if (captain) {
+    if (!email) throw validation('Captains need an email address: it is how they sign in.');
+    await assertCaptainEmailFree(ctx, email);
+  }
+  const tempPassword = captain ? null : (data.password ?? temporaryPassword());
   try {
     const user = await ctx.db.user.create({
       data: {
         username: data.username,
         displayName: data.displayName,
-        email: data.email ?? null,
+        email,
         role: data.role,
-        passwordHash: await hashPassword(tempPassword),
-        mustChangePassword: opts.mustChange ?? true,
+        // Captains get an unusable random secret (password sign-in is refused for them anyway).
+        passwordHash: await hashPassword(tempPassword ?? randomToken(32)),
+        mustChangePassword: captain ? false : (opts.mustChange ?? true),
       },
     });
     await writeAudit(ctx.db, actor, { action: 'user.create', entityType: 'User', entityId: user.id, after: { username: user.username, role: user.role } });
-    // The temporary password is returned once so the admin can hand it over; it is never stored in plaintext.
-    return { user: userDto(user), temporaryPassword: data.password ? undefined : tempPassword };
+    // An admin's temporary password is returned once so it can be handed over; it is never stored in plaintext.
+    return { user: userDto(user), temporaryPassword: captain || data.password ? undefined : tempPassword! };
   } catch (err) {
     if (isUniqueViolation(err)) throw validation('That username is already taken');
     throw err;
@@ -67,6 +75,13 @@ export async function updateUser(ctx: Ctx, actor: Actor, userId: string, input: 
   const data = updateUserSchema.parse(input);
   const before = await ctx.db.user.findUnique({ where: { id: userId } });
   if (!before) throw notFound('User');
+  if (before.role === 'CAPTAIN' && data.email !== undefined) {
+    if (!data.email && !isEmail(before.username)) throw validation('Captains need an email address: it is how they sign in.');
+    if (data.email) {
+      data.email = data.email.toLowerCase();
+      await assertCaptainEmailFree(ctx, data.email, userId);
+    }
+  }
   if (data.isActive === false && userId === actor.userId) throw validation('You cannot deactivate your own account');
   if (data.isActive === false && before.username === PRIMARY_ADMIN_USERNAME) throw validation(`${PRIMARY_ADMIN_USERNAME} is the primary administrator and cannot be deactivated`);
   if (data.isActive === false && before.role === 'ADMIN') {
@@ -86,6 +101,7 @@ export async function updateUser(ctx: Ctx, actor: Actor, userId: string, input: 
 export async function issueResetLink(ctx: Ctx, actor: Actor, userId: string) {
   const user = await ctx.db.user.findUnique({ where: { id: userId } });
   if (!user) throw notFound('User');
+  if (user.role === 'CAPTAIN') throw validation('Captains sign in with an email code. Use “Sign-in link” instead.');
   const token = await createResetToken(ctx.db, userId, actor.userId);
   await writeAudit(ctx.db, actor, { action: 'user.issueResetLink', entityType: 'User', entityId: userId });
   return { url: `${ctx.config.baseUrl}/reset/${token}`, expiresInHours: 24 };
@@ -151,20 +167,13 @@ export async function deleteUser(ctx: Ctx, actor: Actor, userId: string) {
   for (const t of user.captainOfTeams) bus.emitTyped('captain-access-changed', { auctionId: t.auctionId, userIds: [userId] });
 }
 
-/**
- * Email a captain a fresh temporary password with their login ID and the app
- * link. The email goes out first; only if it was sent is the password changed
- * (and old sessions signed out), so a failed email never locks the captain out.
- */
-export async function emailNewCaptainLogin(ctx: Ctx, actor: Actor, userId: string) {
-  const user = await ctx.db.user.findUnique({ where: { id: userId } });
-  if (!user) throw notFound('User');
-  if (user.role !== 'CAPTAIN') throw validation('Login emails are for captain accounts');
-  if (!user.isActive) throw validation(`${user.displayName} is deactivated. Reactivate the account first.`);
-  const password = temporaryPassword();
-  const sent = await sendCaptainLoginEmail(ctx, actor, user.id, password);
-  await ctx.db.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(password), mustChangePassword: true } });
-  await revokeUserSessions(ctx.db, user.id, 'new login emailed');
-  await writeAudit(ctx.db, actor, { action: 'user.emailNewLogin', entityType: 'User', entityId: user.id, after: { to: sent.to } });
-  return sent;
+const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+
+/** Two captains must not share a sign-in email. */
+async function assertCaptainEmailFree(ctx: Ctx, email: string, exceptUserId?: string) {
+  const clash = await ctx.db.user.findFirst({
+    where: { role: 'CAPTAIN', id: exceptUserId ? { not: exceptUserId } : undefined, OR: [{ email: { equals: email, mode: 'insensitive' } }, { username: email }] },
+    select: { displayName: true },
+  });
+  if (clash) throw validation(`${clash.displayName} already uses ${email}. Each captain needs their own email.`);
 }

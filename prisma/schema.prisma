@@ -163,6 +163,7 @@ model User {
 
   sessions       Session[]
   resetTokens    PasswordResetToken[] @relation("ResetFor")
+  loginCodes     LoginCode[]
   captainOfTeams Team[]
   bids           Bid[]
 }
@@ -195,6 +196,23 @@ model PasswordResetToken {
   createdAt   DateTime  @default(now()) @db.Timestamptz(3)
 
   @@index([userId])
+}
+
+/// One-time sign-in secrets for captains: a 6-digit code emailed to them (CODE),
+/// or an admin-issued one-time sign-in link (LINK). Only a keyed hash is stored.
+model LoginCode {
+  id         String    @id @default(uuid(7))
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind       String    @default("CODE")
+  codeHash   String
+  expiresAt  DateTime  @db.Timestamptz(3)
+  attempts   Int       @default(0)
+  consumedAt DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, createdAt])
+  @@index([codeHash])
 }
 
 model LoginThrottle {

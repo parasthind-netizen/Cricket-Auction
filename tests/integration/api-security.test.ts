@@ -36,9 +36,9 @@ async function clients(f: Fixture) {
   const admin = new TestClient(base);
   await admin.login(f.admin.label, 'adminpass123');
   const cap0 = new TestClient(base);
-  await cap0.login(f.captains[0]!.label, 'captainpass1');
+  await cap0.loginAs(ctx, f.captains[0]!.userId!);
   const cap1 = new TestClient(base);
-  await cap1.login(f.captains[1]!.label, 'captainpass1');
+  await cap1.loginAs(ctx, f.captains[1]!.userId!);
   return { admin, cap0, cap1 };
 }
 
@@ -81,26 +81,26 @@ describe('authentication and CSRF', () => {
     expect(locked.status).toBe(429);
   });
 
-  it('forces a password change for temporary credentials', async () => {
+  it('forces a password change for an administrator with temporary credentials', async () => {
     const f = await seedAuction(ctx, { start: false });
     const admin = new TestClient(base);
     await admin.login(f.admin.label, 'adminpass123');
-    const created = await admin.req('POST', '/api/admin/users', { username: 'temp.captain', displayName: 'Temp Captain', role: 'CAPTAIN' });
+    const created = await admin.req('POST', '/api/admin/users', { username: 'temp.admin', displayName: 'Temp Admin', role: 'ADMIN' });
     expect(created.status).toBe(201);
     const temp = created.json.temporaryPassword as string;
     const t = new TestClient(base);
-    const me = await t.login('temp.captain', temp);
+    const me = await t.login('temp.admin', temp);
     expect(me.user.mustChangePassword).toBe(true);
-    expect((await t.req('GET', '/api/captain/auctions')).status).toBe(403);
+    expect((await t.req('GET', '/api/admin/auctions')).status).toBe(403);
     expect((await t.req('POST', '/api/auth/change-password', { currentPassword: temp, newPassword: 'BrandNewPass99' })).status).toBe(200);
-    expect((await t.req('GET', '/api/captain/auctions')).status).toBe(200);
+    expect((await t.req('GET', '/api/admin/auctions')).status).toBe(200);
     // Admin-issued reset link works once, without email.
     const link = await admin.req('POST', `/api/admin/users/${created.json.user.id}/reset-link`);
     const token = (link.json.url as string).split('/reset/')[1]!;
     expect((await new TestClient(base).req('POST', `/api/auth/reset/${token}`, { newPassword: 'ResetPass2026' })).status).toBe(200);
     expect((await new TestClient(base).req('POST', `/api/auth/reset/${token}`, { newPassword: 'ResetPass2027' })).status).toBe(404);
     // Old session was revoked by the reset.
-    expect((await t.req('GET', '/api/captain/auctions')).status).toBe(401);
+    expect((await t.req('GET', '/api/admin/auctions')).status).toBe(401);
   });
 });
 
@@ -124,7 +124,7 @@ describe('captain authorisation (criterion 11)', () => {
     expect(r.json.result.teamId).toBe(f.teamIds[0]);
     // Captain of another auction cannot bid here.
     const outsider = new TestClient(base);
-    await outsider.login(other.captains[0]!.label, 'captainpass1');
+    await outsider.loginAs(ctx, other.captains[0]!.userId!);
     const lot2 = await lotState(ctx, lotId);
     const x = await outsider.req('POST', `/api/captain/auctions/${f.auctionId}/bids`, { idempotencyKey: 'capbid0002', command: { type: 'BID', appearanceId: lotId, amount: 150, expectedLotVersion: lot2.version } });
     expect(x.status).toBe(409);

@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
-import { LogIn, KeyRound } from 'lucide-react';
+import { LogIn, KeyRound, Mail } from 'lucide-react';
+import type { MeResponse } from '@shared/types';
 import { api, errorMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { StadiumArt, Wordmark } from '../components/brand';
@@ -27,45 +28,245 @@ function AuthShell({ children, title, subtitle }: { children: React.ReactNode; t
 }
 
 export function LoginPage() {
-  const { me, login, loading } = useAuth();
+  const { me, login, adopt, loading } = useAuth();
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const [mode, setMode] = useState<'captain' | 'admin'>(params.get('admin') ? 'admin' : 'captain');
+  if (!loading && me) return <Navigate to={me.user.mustChangePassword ? '/change-password' : params.get('next') ?? '/'} replace />;
+
+  const go = (m: MeResponse) => {
+    const next = params.get('next');
+    navigate(m.user.mustChangePassword ? '/change-password' : next && next.startsWith('/') && !next.startsWith('//') ? next : '/', { replace: true });
+  };
+
+  return (
+    <AuthShell
+      title={mode === 'captain' ? 'Captain sign-in' : 'Organiser sign-in'}
+      subtitle={mode === 'captain' ? 'No password needed: we email you a 6-digit code.' : 'HR administrators sign in with their password.'}
+    >
+      {mode === 'captain' ? (
+        <CaptainCodeLogin
+          onSignedIn={(m) => {
+            adopt(m);
+            go(m);
+          }}
+        />
+      ) : (
+        <PasswordLogin login={login} onSignedIn={go} />
+      )}
+      <div className="mt-5 border-t border-white/10 pt-4 text-center text-sm">
+        {mode === 'captain' ? (
+          <button type="button" className="font-semibold text-slate-300 hover:text-white hover:underline" onClick={() => setMode('admin')}>
+            Organiser? Sign in with password
+          </button>
+        ) : (
+          <button type="button" className="font-semibold text-emerald-300 hover:underline" onClick={() => setMode('captain')}>
+            Captain? Sign in with your email
+          </button>
+        )}
+      </div>
+    </AuthShell>
+  );
+}
+
+const CAPTAIN_EMAIL_KEY = 'tsa_captain_email';
+
+/** Captains: type your email, get a 6-digit code by email, type the code. */
+function CaptainCodeLogin({ onSignedIn }: { onSignedIn: (m: MeResponse) => void }) {
+  const [email, setEmail] = useState(() => (typeof localStorage === 'undefined' ? '' : (localStorage.getItem(CAPTAIN_EMAIL_KEY) ?? '')));
+  const [step, setStep] = useState<'email' | 'code'>('email');
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [resendAt, setResendAt] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (step !== 'code') return;
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [step]);
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+
+  const send = async (e?: FormEvent) => {
+    e?.preventDefault();
+    if (!validEmail) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post('/api/auth/code/request', { email: email.trim() });
+      localStorage.setItem(CAPTAIN_EMAIL_KEY, email.trim());
+      setStep('code');
+      setCode('');
+      setResendAt(Date.now() + 30_000);
+      setNow(Date.now());
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const verify = async (value: string) => {
+    if (value.length !== 6 || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      onSignedIn(await api.post<MeResponse>('/api/auth/code/verify', { email: email.trim(), code: value }));
+    } catch (err) {
+      setError(errorMessage(err));
+      setCode('');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (step === 'email') {
+    return (
+      <form onSubmit={send} className="space-y-4" noValidate>
+        <Field label="Your email" htmlFor="captain-email">
+          <Input
+            id="captain-email"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="name@techsarasolutions.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="h-12 text-base"
+            autoFocus
+          />
+        </Field>
+        {error && <ErrorNote>{error}</ErrorNote>}
+        <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy} icon={<Mail className="size-4" />} disabled={!validEmail}>
+          Email me a code
+        </Button>
+      </form>
+    );
+  }
+
+  const wait = Math.max(0, Math.ceil((resendAt - now) / 1000));
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void verify(code);
+      }}
+      className="space-y-4"
+      noValidate
+    >
+      <p className="text-sm text-slate-300">
+        We sent a 6-digit code to <b className="break-all text-white">{email.trim()}</b>. It works once and expires in 10 minutes. Check spam if you don't see it.
+      </p>
+      <Input
+        aria-label="6-digit code"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        pattern="[0-9]*"
+        maxLength={6}
+        placeholder="••••••"
+        value={code}
+        onChange={(e) => {
+          const v = e.target.value.replace(/\D/g, '').slice(0, 6);
+          setCode(v);
+          if (v.length === 6) void verify(v);
+        }}
+        className="tabular h-16 text-center text-3xl font-bold tracking-[0.5em]"
+        autoFocus
+      />
+      {error && <ErrorNote>{error}</ErrorNote>}
+      <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy} icon={<LogIn className="size-4" />} disabled={code.length !== 6}>
+        Sign in
+      </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+        <button type="button" className="font-semibold text-emerald-300 hover:underline disabled:cursor-not-allowed disabled:text-slate-500 disabled:no-underline" disabled={wait > 0 || busy} onClick={() => void send()}>
+          {wait > 0 ? `Resend code in ${wait}s` : 'Resend code'}
+        </button>
+        <button
+          type="button"
+          className="text-slate-400 hover:text-white hover:underline"
+          onClick={() => {
+            setStep('email');
+            setError(null);
+          }}
+        >
+          Use a different email
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** Organisers (HR administrators): email/username and password. */
+function PasswordLogin({ login, onSignedIn }: { login: (u: string, p: string) => Promise<MeResponse>; onSignedIn: (m: MeResponse) => void }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  if (!loading && me) return <Navigate to={me.user.mustChangePassword ? '/change-password' : params.get('next') ?? '/'} replace />;
-
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const m = await login(username, password);
-      const next = params.get('next');
-      navigate(m.user.mustChangePassword ? '/change-password' : next && next.startsWith('/') && !next.startsWith('//') ? next : '/', { replace: true });
+      onSignedIn(await login(username, password));
     } catch (err) {
       setError(errorMessage(err));
     } finally {
       setBusy(false);
     }
   }
-
   return (
-    <AuthShell title="Sign in" subtitle="HR administrators and team captains sign in here. Spectators use the live link shared by the organiser.">
-      <form onSubmit={submit} className="space-y-4" noValidate>
-        <Field label="Username or email" htmlFor="username">
-          <Input id="username" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} required autoFocus />
-        </Field>
-        <Field label="Password" htmlFor="password">
-          <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        </Field>
-        {error && <ErrorNote>{error}</ErrorNote>}
-        <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy} icon={<LogIn className="size-4" />} disabled={!username || !password}>
-          Sign in
-        </Button>
-        <p className="text-xs text-slate-400">Forgot your password? Ask the HR administrator for a reset link.</p>
-      </form>
+    <form onSubmit={submit} className="space-y-4" noValidate>
+      <Field label="Username" htmlFor="username">
+        <Input id="username" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} required autoFocus />
+      </Field>
+      <Field label="Password" htmlFor="password">
+        <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+      </Field>
+      {error && <ErrorNote>{error}</ErrorNote>}
+      <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy} icon={<LogIn className="size-4" />} disabled={!username || !password}>
+        Sign in
+      </Button>
+      <p className="text-xs text-slate-400">Forgot your password? Ask another administrator for a reset link.</p>
+    </form>
+  );
+}
+
+/** One-time sign-in link from the organiser (fallback when email is not available). */
+export function LinkLoginPage() {
+  const { adopt } = useAuth();
+  const navigate = useNavigate();
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const token = window.location.hash.replace(/^#/, '');
+    // Drop the token from the address bar and history straight away.
+    window.history.replaceState(null, '', '/login/link');
+    if (!token) {
+      setError('This sign-in link is incomplete. Open the full link, or ask the organiser for a new one.');
+      return;
+    }
+    api
+      .post<MeResponse>('/api/auth/link', { token })
+      .then((m) => {
+        adopt(m);
+        navigate('/captain', { replace: true });
+      })
+      .catch((err) => setError(errorMessage(err)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <AuthShell title="Signing you in…">
+      {error ? (
+        <div className="space-y-4">
+          <ErrorNote>{error}</ErrorNote>
+          <Link to="/login" className="font-semibold text-emerald-300 hover:underline">
+            Sign in with your email instead
+          </Link>
+        </div>
+      ) : (
+        <p className="text-sm text-slate-300">One moment…</p>
+      )}
     </AuthShell>
   );
 }

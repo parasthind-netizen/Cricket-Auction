@@ -90,7 +90,7 @@ export async function seedAuction(
   const captains: Actor[] = [];
   const teamIds: string[] = [];
   for (let i = 0; i < (opts.teams ?? 3); i++) {
-    const { user } = await createUser(ctx, admin, { username: `cap${tag}-${i}`, displayName: `Captain ${i + 1}`, role: 'CAPTAIN', password: 'captainpass1' }, { mustChange: false });
+    const { user } = await createUser(ctx, admin, { username: `cap${tag}-${i}`, email: `cap${tag}-${i}@example.test`, displayName: `Captain ${i + 1}`, role: 'CAPTAIN' }, { mustChange: false });
     captains.push(actorOf(user));
     const team = await createTeam(ctx, admin, auction.id, {
       name: `Team ${i + 1}`,

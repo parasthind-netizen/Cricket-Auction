@@ -77,7 +77,7 @@ export function createRealtime(ctx: Ctx, server: http.Server): Realtime {
       }
       const session = await resolveSession(ctx.db, ctx.config, cookies[sessionCookieName(ctx.config)]);
       if (!session) return next(new Error('UNAUTHENTICATED'));
-      if (session.user.mustChangePassword) return next(new Error('PASSWORD_CHANGE_REQUIRED'));
+      if (session.user.mustChangePassword && session.user.role !== 'CAPTAIN') return next(new Error('PASSWORD_CHANGE_REQUIRED'));
       socket.data = {
         kind: session.user.role === 'ADMIN' ? 'admin' : 'captain',
         userId: session.user.id,

@@ -6,6 +6,8 @@ interface AuthState {
   me: MeResponse | null;
   loading: boolean;
   login(username: string, password: string): Promise<MeResponse>;
+  /** Use a session started another way (emailed code or sign-in link). */
+  adopt(me: MeResponse): void;
   logout(): Promise<void>;
   refresh(): Promise<MeResponse | null>;
 }
@@ -60,7 +62,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [apply]);
 
-  const value = useMemo(() => ({ me, loading, login, logout, refresh }), [me, loading, login, logout, refresh]);
+  const adopt = useCallback((m: MeResponse) => apply(m), [apply]);
+
+  const value = useMemo(() => ({ me, loading, login, adopt, logout, refresh }), [me, loading, login, adopt, logout, refresh]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

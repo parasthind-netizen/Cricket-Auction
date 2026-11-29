@@ -25,6 +25,9 @@ const env = {
   PORT: '3000',
   LOG_LEVEL: process.env.LOG_LEVEL ?? 'info',
   UPLOAD_DIR: process.env.UPLOAD_DIR ?? './.data/uploads',
+  // Local runs don't send real email: captains' sign-in codes are printed in this console.
+  // Set MAIL_TRANSPORT=smtp to try the real SMTP settings from the dashboard.
+  MAIL_TRANSPORT: process.env.MAIL_TRANSPORT ?? 'log',
 };
 
 const children: ChildProcess[] = [];

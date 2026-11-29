@@ -3,17 +3,10 @@
  * a chosen address, and create a captain whose login details are emailed.
  * The test server captures mail in memory (MAIL_TRANSPORT=log).
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { ADMIN, login, loginCaptain } from './helpers';
 
-const ADMIN = { username: 'admin@techsarasolutions.com', password: 'DemoAdmin2026' };
 
-async function login(page: Page, username: string, password: string) {
-  await page.goto('/login');
-  await page.getByLabel('Username').fill(username);
-  await page.getByLabel('Password').fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith('/login'));
-}
 
 test('admin sets up email, sends a test, and a new captain gets their login by email', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -37,7 +30,7 @@ test('admin sets up email, sends a test, and a new captain gets their login by e
   await expect(page.getByText('Test email sent to hr.team@techsarasolutions.com')).toBeVisible();
   await page.screenshot({ path: test.info().outputPath('settings-email.png'), fullPage: true });
 
-  // ---- Captains → Add captain: the login ID follows the email, and the login is emailed ----
+  // ---- Captains → Add captain: name + email; an invite is emailed (no password) ----
   const stamp = Date.now().toString().slice(-6);
   const email = `captain.${stamp}@techsarasolutions.com`;
   await page.goto('/admin/captains');
@@ -45,16 +38,37 @@ test('admin sets up email, sends a test, and a new captain gets their login by e
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Name').fill(`Captain ${stamp}`);
   await dialog.getByLabel('Email', { exact: true }).fill(email);
-  await expect(dialog.getByLabel('Login ID')).toHaveValue(email);
-  await expect(dialog.getByRole('switch', { name: 'Email the login details' })).toHaveAttribute('aria-checked', 'true');
+  await expect(dialog.getByRole('switch', { name: 'Email an invite' })).toHaveAttribute('aria-checked', 'true');
   await page.screenshot({ path: test.info().outputPath('add-captain-email.png') });
-  await dialog.getByRole('button', { name: 'Create & email login' }).click();
-  await expect(page.getByText(`Login details emailed to ${email}`)).toBeVisible();
-  await expect(page.getByRole('dialog')).toContainText(`Emailed to ${email}`);
-  await page.getByRole('button', { name: 'Done' }).click();
+  await dialog.getByRole('button', { name: 'Add & email invite' }).click();
+  await expect(page.getByText(`Invite emailed to ${email}`)).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  // ---- The row offers "Email login" to send a fresh password later ----
-  await page.getByRole('button', { name: `Email login to Captain ${stamp}` }).click();
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Send email' }).click();
-  await expect(page.getByText(`Login emailed to ${email}`)).toBeVisible();
+  // The row can re-send the invite, or give a one-time sign-in link if email is down.
+  await page.getByRole('button', { name: `Email invite to Captain ${stamp}` }).click();
+  await expect(page.getByText(`Invite emailed to ${email}`).first()).toBeVisible();
+  await page.getByRole('button', { name: `Sign-in link for Captain ${stamp}` }).click();
+  const link = await page.getByTestId('secret-value').textContent();
+  expect(link).toMatch(/\/login\/link#/);
+  await page.getByRole('button', { name: 'Done' }).click();
+  await page.screenshot({ path: test.info().outputPath('captains-page.png'), fullPage: true });
+
+  // ---- The new captain signs in with just their email and the emailed code ----
+  const captainPage = await page.context().browser()!.newPage({ viewport: { width: 390, height: 844 } });
+  await captainPage.goto('/login');
+  await expect(captainPage.getByRole('heading', { name: 'Captain sign-in' })).toBeVisible();
+  await captainPage.screenshot({ path: test.info().outputPath('captain-login-email.png') });
+  await loginCaptain(captainPage, email);
+  await expect(captainPage).toHaveURL(/\/captain/);
+  await captainPage.close();
+
+  // ---- The one-time sign-in link works once ----
+  const linkPage = await page.context().browser()!.newPage();
+  await linkPage.goto(link!);
+  await expect(linkPage).toHaveURL(/\/captain/);
+  const again = await page.context().browser()!.newPage();
+  await again.goto(link!);
+  await expect(again.getByText(/invalid, already used or expired/)).toBeVisible();
+  await linkPage.close();
+  await again.close();
 });

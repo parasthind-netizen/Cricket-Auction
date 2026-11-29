@@ -42,8 +42,9 @@ import {
 import { budgetSummary, buildReport, finalSquads, REPORT_KINDS, type ReportKind } from '../../services/reports';
 import { toCsv, toXlsx, type Sheet } from '../../services/spreadsheet';
 import { archiveTeam, createTeam, listTeams, setTeamLogo, teamsFromTemplates, templateSchema, updateTeam } from '../../services/teams';
-import { createUser, deleteUser, emailNewCaptainLogin, issueResetLink, listUsers, updateUser } from '../../services/users';
-import { getEmailSettings, sendCaptainLoginEmail, sendTestEmail, updateEmailSettings } from '../../services/email';
+import { createUser, deleteUser, issueResetLink, listUsers, updateUser } from '../../services/users';
+import { issueSignInLink } from '../../auth/login-codes';
+import { getEmailSettings, sendCaptainInviteEmail, sendTestEmail, updateEmailSettings } from '../../services/email';
 import { revokeUserSessions } from '../../auth/sessions';
 import { getStorage } from '../../storage/storage';
 import { actorOf, body, requireUser } from '../middleware';
@@ -155,20 +156,26 @@ export function adminRouter(ctx: Ctx, realtime: RealtimeInfo) {
   r.post('/users', async (req, res) => {
     const actor = actorOf(req);
     const created = await createUser(ctx, actor, req.body);
-    // Captains can get their login ID, temporary password and the app link by email.
-    // The account is created either way; if the email fails the admin sees why and the password.
+    // Captains can get an invite (welcome message and the app link; they sign in with an
+    // emailed code). The account is created either way; if the email fails the admin sees why.
     let email: { sent: boolean; to?: string; error?: string } | undefined;
-    if (req.body?.sendLoginEmail === true && created.user.role === 'CAPTAIN' && created.temporaryPassword) {
+    if (req.body?.sendInvite === true && created.user.role === 'CAPTAIN') {
       try {
-        email = { sent: true, ...(await sendCaptainLoginEmail(ctx, actor, created.user.id, created.temporaryPassword)) };
+        email = { sent: true, ...(await sendCaptainInviteEmail(ctx, actor, created.user.id)) };
       } catch (err) {
         email = { sent: false, error: err instanceof AppError ? err.message : 'The email could not be sent' };
       }
     }
     res.status(201).json({ ...created, email });
   });
-  r.post('/users/:id/email-login', async (req, res) => {
-    res.json(await emailNewCaptainLogin(ctx, actorOf(req), String(req.params.id)));
+  r.post('/users/:id/send-invite', async (req, res) => {
+    const user = await ctx.db.user.findUnique({ where: { id: String(req.params.id) }, select: { role: true, isActive: true, displayName: true } });
+    if (!user) throw notFound('User');
+    if (user.role !== 'CAPTAIN' || !user.isActive) throw new AppError('VALIDATION', 'Invites are for active captain accounts');
+    res.json(await sendCaptainInviteEmail(ctx, actorOf(req), String(req.params.id)));
+  });
+  r.post('/users/:id/sign-in-link', async (req, res) => {
+    res.json(await issueSignInLink(ctx, actorOf(req), String(req.params.id)));
   });
   r.patch('/users/:id', async (req, res) => {
     res.json(await updateUser(ctx, actorOf(req), String(req.params.id), req.body));
