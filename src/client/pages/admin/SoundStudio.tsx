@@ -74,7 +74,7 @@ function Body({ auctionId }: { auctionId: string }) {
           <div className="space-y-4 p-5">
             {(['masterVolume', 'musicVolume', 'effectsVolume'] as const).map((k) => (
               <Field key={k} label={`${k === 'masterVolume' ? 'Master' : k === 'musicVolume' ? 'Music' : 'Effects'} volume: ${settings[k]}`} htmlFor={k}>
-                <input id={k} type="range" min={0} max={100} value={settings[k]} onChange={(e) => setSettings({ ...settings, [k]: Number(e.target.value) })} onPointerUp={() => saveSettings(settings)} onKeyUp={() => saveSettings(settings)} className="accent-emerald-400" />
+                <input id={k} type="range" min={0} max={100} value={settings[k]} onChange={(e) => setSettings({ ...settings, [k]: Number(e.target.value) })} onPointerUp={() => saveSettings(settings)} onKeyUp={() => saveSettings(settings)} className="accent-cream-400" />
               </Field>
             ))}
             <Toggle checked={settings.duckMusic} onChange={(v) => saveSettings({ ...settings, duckMusic: v })} label="Duck music during announcements" description="Lowers music under the player intro, SOLD and UNSOLD stings." />
@@ -107,14 +107,14 @@ function Body({ auctionId }: { auctionId: string }) {
             {slots.data.map((s) => (
               <li key={s.slot} className="grid gap-3 px-5 py-4 md:grid-cols-[1.4fr_1fr_auto] md:items-center">
                 <div>
-                  <div className="flex items-center gap-2 font-semibold text-white">
+                  <div className="flex items-center gap-2 font-semibold text-cream-100">
                     {s.label} {s.asset ? <Badge tone="sky">Custom</Badge> : <Badge>Built-in</Badge>}
                   </div>
                   <p className="text-sm text-slate-400">{s.description}</p>
                   {s.asset && (
                     <p className="mt-1 text-xs text-slate-500">
-                      {s.asset.name} · {Math.round(s.asset.sizeBytes / 1024)} KB{s.asset.license ? ` · licence: ${s.asset.license}` : ''}
-                      {s.asset.attribution ? ` · ${s.asset.attribution}` : ''}
+                      {s.asset.name}, {Math.round(s.asset.sizeBytes / 1024)} KB{s.asset.license ? `, licence: ${s.asset.license}` : ''}
+                      {s.asset.attribution ? `, ${s.asset.attribution}` : ''}
                     </p>
                   )}
                 </div>
@@ -122,7 +122,7 @@ function Body({ auctionId }: { auctionId: string }) {
                   <Toggle checked={s.enabled} onChange={(v) => updateSlot(s.slot, { enabled: v })} label="Enabled" />
                   <label className="flex items-center gap-2 text-sm text-slate-300">
                     Volume
-                    <input type="range" min={0} max={100} defaultValue={s.volume} aria-label={`${s.label} volume`} onPointerUp={(e) => updateSlot(s.slot, { volume: Number((e.target as HTMLInputElement).value) })} onKeyUp={(e) => updateSlot(s.slot, { volume: Number((e.target as HTMLInputElement).value) })} className="flex-1 accent-emerald-400" />
+                    <input type="range" min={0} max={100} defaultValue={s.volume} aria-label={`${s.label} volume`} onPointerUp={(e) => updateSlot(s.slot, { volume: Number((e.target as HTMLInputElement).value) })} onKeyUp={(e) => updateSlot(s.slot, { volume: Number((e.target as HTMLInputElement).value) })} className="flex-1 accent-cream-400" />
                   </label>
                 </div>
                 <div className="flex flex-wrap justify-end gap-2">
@@ -179,8 +179,8 @@ function UploadDialog({ auctionId, slot, onClose, onDone }: { auctionId: string;
         }
       }}>Upload</Button></>}>
       <div className="space-y-4">
-        <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-white/20 px-4 py-6 text-sm font-semibold text-white hover:border-emerald-400/60">
-          <Upload className="size-5 text-emerald-400" /> {file ? `${file.name} (${Math.round(file.size / 1024)} KB)` : 'Choose an audio file'}
+        <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-white/20 px-4 py-6 text-sm font-semibold text-cream-100 hover:border-cream-400/60">
+          <Upload className="size-5 text-cream-400" /> {file ? `${file.name} (${Math.round(file.size / 1024)} KB)` : 'Choose an audio file'}
           <input type="file" accept="audio/mpeg,audio/wav,audio/x-wav,audio/ogg,audio/mp4,audio/x-m4a,.mp3,.wav,.ogg,.m4a" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </label>
         <Field label="Licence (optional)" htmlFor="lic"><Input id="lic" value={license} onChange={(e) => setLicense(e.target.value)} placeholder="Company licence #1234 / CC BY 4.0" /></Field>

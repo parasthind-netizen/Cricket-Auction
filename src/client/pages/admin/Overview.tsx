@@ -25,31 +25,31 @@ export function SystemHealth() {
   const ok = (v: boolean) => (v ? <Badge tone="emerald">OK</Badge> : <Badge tone="rose">Problem</Badge>);
   return (
     <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-3">
-      <div className="flex items-center justify-between rounded-lg bg-navy-950/50 px-3 py-2">
+      <div className="flex items-center justify-between rounded-lg bg-board-950/50 px-3 py-2">
         <dt className="text-slate-400">Database</dt>
         <dd className="flex items-center gap-2">
           {ok(s.database.ok)} <span className="tabular text-slate-400">{s.database.latencyMs} ms</span>
         </dd>
       </div>
-      <div className="flex items-center justify-between rounded-lg bg-navy-950/50 px-3 py-2">
+      <div className="flex items-center justify-between rounded-lg bg-board-950/50 px-3 py-2">
         <dt className="text-slate-400">API heartbeat</dt>
         <dd>{ok(s.services.api.healthy)}</dd>
       </div>
-      <div className="flex items-center justify-between rounded-lg bg-navy-950/50 px-3 py-2">
+      <div className="flex items-center justify-between rounded-lg bg-board-950/50 px-3 py-2">
         <dt className="text-slate-400">Deadline worker</dt>
         <dd>{ok(s.services.worker.healthy)}</dd>
       </div>
-      <div className="flex items-center justify-between rounded-lg bg-navy-950/50 px-3 py-2">
+      <div className="flex items-center justify-between rounded-lg bg-board-950/50 px-3 py-2">
         <dt className="text-slate-400">Live connections</dt>
-        <dd className="tabular font-bold text-white">{s.sockets}</dd>
+        <dd className="tabular font-bold text-cream-100">{s.sockets}</dd>
       </div>
-      <div className="flex items-center justify-between rounded-lg bg-navy-950/50 px-3 py-2">
+      <div className="flex items-center justify-between rounded-lg bg-board-950/50 px-3 py-2">
         <dt className="text-slate-400">Unpublished events</dt>
-        <dd className="tabular font-bold text-white">{s.outbox.unpublished}</dd>
+        <dd className="tabular font-bold text-cream-100">{s.outbox.unpublished}</dd>
       </div>
-      <div className="flex items-center justify-between rounded-lg bg-navy-950/50 px-3 py-2">
+      <div className="flex items-center justify-between rounded-lg bg-board-950/50 px-3 py-2">
         <dt className="text-slate-400">Overdue jobs</dt>
-        <dd className="tabular font-bold text-white">{s.overdueJobs}</dd>
+        <dd className="tabular font-bold text-cream-100">{s.overdueJobs}</dd>
       </div>
     </dl>
   );
@@ -59,7 +59,7 @@ export function WarningsList({ warnings }: { warnings: SetupWarning[] | undefine
   if (!warnings) return <LoadingBlock />;
   if (!warnings.length)
     return (
-      <p className="flex items-center gap-2 text-sm text-emerald-300">
+      <p className="flex items-center gap-2 text-sm text-cream-300">
         <CheckCircle2 className="size-4" /> Setup looks feasible.
       </p>
     );
@@ -89,7 +89,7 @@ export default function OverviewPage() {
           <ul className="divide-y divide-white/5">
             {auctions.map((a) => (
               <li key={a.id} className="flex items-center justify-between px-5 py-3 text-sm">
-                <span className="font-semibold text-white">{a.name}</span>
+                <span className="font-semibold text-cream-100">{a.name}</span>
                 <span className="flex items-center gap-3 text-slate-400">
                   {a.sold}/{a.players} sold <StatusBadge status={a.status} />
                 </span>
@@ -120,13 +120,13 @@ function OverviewBody({ auctionId }: { auctionId: string }) {
         <Stat label="Points spent" value={money(spent)} />
       </div>
       <div className="flex flex-wrap gap-3">
-        <Link to="/admin/live" className="inline-flex items-center gap-2 rounded-lg bg-emerald-500 px-4 py-2.5 text-sm font-bold text-navy-950 hover:bg-emerald-400">
+        <Link to="/admin/live" className="inline-flex items-center gap-2 rounded-lg bg-cream-500 px-4 py-2.5 text-sm font-bold text-board-950 hover:bg-cream-400">
           <Activity className="size-4" /> Open Live Control
         </Link>
-        <Link to="/admin/audience" className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-4 py-2.5 text-sm font-bold text-white hover:bg-white/5">
+        <Link to="/admin/audience" className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-4 py-2.5 text-sm font-bold text-cream-100 hover:bg-white/5">
           <MonitorPlay className="size-4" /> Audience link & projector
         </Link>
-        <Link to="/admin/captains" className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-4 py-2.5 text-sm font-bold text-white hover:bg-white/5">
+        <Link to="/admin/captains" className="inline-flex items-center gap-2 rounded-lg border border-white/15 px-4 py-2.5 text-sm font-bold text-cream-100 hover:bg-white/5">
           <Users className="size-4" /> Captains
         </Link>
       </div>
@@ -154,9 +154,9 @@ function OverviewBody({ auctionId }: { auctionId: string }) {
           <ul className="divide-y divide-white/5">
             {s.completedSales.slice(0, 8).map((x) => (
               <li key={x.saleId} className="flex items-center justify-between px-5 py-2.5 text-sm">
-                <span className="font-semibold text-white">{x.playerName}</span>
+                <span className="font-semibold text-cream-100">{x.playerName}</span>
                 <span className="text-slate-300">{x.teamName}</span>
-                <span className="tabular font-bold text-emerald-300">{money(x.amount)}</span>
+                <span className="tabular font-bold text-cream-300">{money(x.amount)}</span>
                 <span className="text-xs text-slate-500">{formatDateTime(x.at, s.auction.timezone)}</span>
                 {x.reversed && <Badge tone="rose">Reversed</Badge>}
               </li>

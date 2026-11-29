@@ -56,11 +56,11 @@ export function RevealPanel({ s, run, canControl }: { s: AdminSnapshot; run: Run
   }, [canControl, step, last]);
 
   return (
-    <Card className="border-gold-400/25" aria-label="Results reveal controls">
+    <Card className="border-straw-400/25" aria-label="Results reveal controls">
       <CardHeader
         title={
           <span className="inline-flex items-center gap-2">
-            <Trophy className="size-5 text-gold-300" /> Results reveal
+            <Trophy className="size-5 text-straw-300" /> Results reveal
           </span>
         }
         subtitle="Build the excitement: each click shows the next result on the projector and on every phone at the same moment."
@@ -111,14 +111,14 @@ export function RevealPanel({ s, run, canControl }: { s: AdminSnapshot; run: Run
                   className={clsx(
                     'flex w-full min-w-0 items-center gap-3 rounded-xl border px-3 py-2 text-left text-sm transition-colors disabled:cursor-not-allowed',
                     current
-                      ? 'border-gold-400/70 bg-gold-400/15 text-white shadow-[0_0_24px_rgb(245_197_66/0.2)]'
+                      ? 'border-straw-400/70 bg-straw-400/15 text-cream-100'
                       : done
                         ? 'border-white/5 bg-white/[0.02] text-slate-500 hover:bg-white/[0.05]'
                         : 'border-white/10 bg-white/[0.03] text-slate-200 hover:bg-white/[0.07]',
                   )}
                 >
                   <span className="tabular w-5 shrink-0 text-right text-xs text-slate-500">{o.step + 1}</span>
-                  <Icon className={clsx('size-4 shrink-0', current ? 'text-gold-300' : 'text-slate-400')} aria-hidden />
+                  <Icon className={clsx('size-4 shrink-0', current ? 'text-straw-300' : 'text-slate-400')} aria-hidden />
                   <span className="min-w-0 flex-1 truncate">{o.label}</span>
                   {current && <Badge tone="gold">On screen</Badge>}
                 </button>

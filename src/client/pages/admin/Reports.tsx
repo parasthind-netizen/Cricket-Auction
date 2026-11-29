@@ -64,14 +64,14 @@ function Body({ auctionId }: { auctionId: string }) {
             <Button variant="secondary" onClick={() => api.download(`/api/admin/auctions/${auctionId}/reports-all.xlsx`, 'all-reports.xlsx').catch((e) => toast.error(errorMessage(e)))}>
               All reports (XLSX)
             </Button>
-            <a href={`/admin/print/${auctionId}`} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-lg bg-emerald-500 px-4 text-sm font-semibold text-navy-950 hover:bg-emerald-400">
+            <a href={`/admin/print/${auctionId}`} target="_blank" rel="noreferrer" className="inline-flex h-10 items-center gap-2 rounded-lg bg-cream-500 px-4 text-sm font-semibold text-board-950 hover:bg-cream-400">
               <Printer className="size-4" /> Print final squads
             </a>
           </>
         }
       />
       {kind === 'budget-summary' && q.data && (
-        <div className={`mx-5 mt-4 flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold ${q.data.allReconcile ? 'bg-emerald-500/10 text-emerald-200' : 'bg-rose-500/10 text-rose-200'}`}>
+        <div className={`mx-5 mt-4 flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold ${q.data.allReconcile ? 'bg-cream-500/10 text-cream-200' : 'bg-rose-500/10 text-rose-200'}`}>
           {q.data.allReconcile ? <CheckCircle2 className="size-4" /> : <XCircle className="size-4" />}
           {q.data.allReconcile ? 'Every team reconciles: ledger balance = adjusted budget − spent, and squads match sales.' : 'A team does not reconcile — investigate before publishing results.'}
         </div>

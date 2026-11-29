@@ -61,7 +61,7 @@ export default function SettingsPage() {
               <Field label="Company display name" htmlFor="cn"><Input id="cn" value={f.companyName} onChange={(e) => setF({ ...f, companyName: e.target.value })} /></Field>
               <Field label="Default timezone" htmlFor="tz"><Input id="tz" value={f.defaultTimezone} onChange={(e) => setF({ ...f, defaultTimezone: e.target.value })} /></Field>
               <Field label="Company logo" htmlFor="logo">
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-white hover:bg-white/5">
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-cream-100 hover:bg-white/5">
                   <Upload className="size-4" /> {f.companyLogoId ? 'Replace logo' : 'Upload logo'}
                   <input id="logo" type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={async (e) => {
                     const file = e.target.files?.[0];
@@ -82,7 +82,7 @@ export default function SettingsPage() {
                   {f.backgroundId && (
                     <img src={`/media/${f.backgroundId}`} alt="Current background" className="aspect-video w-48 rounded-xl border border-white/10 object-cover" />
                   )}
-                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-sm font-semibold text-white hover:bg-white/5">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/15 px-3 py-2 text-sm font-semibold text-cream-100 hover:bg-white/5">
                     <ImageIcon className="size-4" /> {f.backgroundId ? 'Replace background' : 'Upload background'}
                     <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Upload background image" onChange={async (e) => {
                       const file = e.target.files?.[0];
@@ -117,23 +117,23 @@ export default function SettingsPage() {
         </Card>
         <EmailSettingsCard />
       </div>
-      <h2 className="mb-3 mt-8 text-xl font-bold text-white">Administrators</h2>
+      <h2 className="mb-3 mt-8 text-xl font-bold text-cream-100">Administrators</h2>
       <UsersManager role="ADMIN" />
-      <h2 className="mb-3 mt-8 text-xl font-bold text-white">System status</h2>
+      <h2 className="mb-3 mt-8 text-xl font-bold text-cream-100">System status</h2>
       <Card>
         <div className="space-y-5 p-5">
           <SystemHealth />
           {status.data && (
             <>
               <div className="flex flex-wrap gap-4 text-sm text-slate-300">
-                <span>Version <strong className="text-white">{status.data.appVersion}</strong></span>
-                <span>Environment <strong className="text-white">{status.data.environment}</strong></span>
-                <span>Uptime <strong className="tabular text-white">{Math.round(status.data.uptimeSec / 60)} min</strong></span>
-                <span>Memory <strong className="tabular text-white">{status.data.memoryMb} MB</strong></span>
-                <span>Storage <strong className="text-white">{status.data.storage}</strong></span>
+                <span>Version <strong className="text-cream-100">{status.data.appVersion}</strong></span>
+                <span>Environment <strong className="text-cream-100">{status.data.environment}</strong></span>
+                <span>Uptime <strong className="tabular text-cream-100">{Math.round(status.data.uptimeSec / 60)} min</strong></span>
+                <span>Memory <strong className="tabular text-cream-100">{status.data.memoryMb} MB</strong></span>
+                <span>Storage <strong className="text-cream-100">{status.data.storage}</strong></span>
                 <span>Jobs {Object.entries(status.data.jobs).map(([k, v]) => <Badge key={k} className="ml-1">{k.toLowerCase()} {v}</Badge>)}</span>
               </div>
-              {status.data.failedJobs.length > 0 && <InfoNote tone="amber">Failed jobs: {status.data.failedJobs.map((j) => `${j.type}: ${j.lastError}`).join(' · ')}</InfoNote>}
+              {status.data.failedJobs.length > 0 && <InfoNote tone="amber">Failed jobs: {status.data.failedJobs.map((j) => `${j.type}: ${j.lastError}`).join(', ')}</InfoNote>}
               <Table>
                 <thead><tr><Th>Service</Th><Th>Instance</Th><Th>Status</Th><Th>Version</Th><Th>Started</Th><Th>Last heartbeat</Th></tr></thead>
                 <tbody>

@@ -66,6 +66,14 @@ docs/         ADMIN_GUIDE, AUCTION_RULES, ARCHITECTURE, DEPLOYMENT, LOAD_TEST
 - Captains are passwordless: a 6-digit code emailed to them (`src/server/auth/login-codes.ts`) or an admin-issued one-time sign-in link. Password sign-in is refused for captains; admins keep passwords. Throttle captain sign-in per address, not per IP: at the event every captain shares the office Wi-Fi address.
 - `MAIL_TRANSPORT=log` (dev and tests) captures mail instead of sending it; `npm run dev` prints sign-in codes in its console, browser tests read them from `.data/e2e-mail.jsonl`. Production refuses `log`.
 
+## Design: Floodlit scoreboard
+
+The UI follows one direction (chosen with the frontend-design skill): a hand-painted cricket scoreboard under lights.
+- Colours (`src/client/styles.css` @theme): `board-*` scoreboard greens (background `#12302A`, panels `#1C4236`), `cream-*` painted cream for text and numbers, `straw-*` pitch straw for the leading team, `leather-*` cricket-ball red **only** for the captain Bid button and SOLD. `slate-*` is redefined as warm neutrals.
+- Type: Big Shoulders Display (`display` class: names, headings, numbers) and Atkinson Hyperlegible Next (everything else). All digits app-wide render in the scoreboard face via the `Scoreboard Digits` font face (its slashed zero reads oddly in money otherwise).
+- The one movement: prices on scoreboard plates (`ScorePlates`), changed digits swing in. SOLD is a stamp. No confetti, gradients-as-decoration, glass blur, glows or staggered fade-ins.
+- Copy: sentence case, no all-caps letter-spaced labels, no "A · B · C" strings (write a phrase instead).
+
 ## Status
 
 See `IMPLEMENTATION_CHECKLIST.md`. Deployment (EC2/Docker) is handled by a separate deployment engineer using `docs/DEPLOYMENT.md`; those files were not executed in the development environment.

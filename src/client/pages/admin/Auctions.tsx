@@ -81,7 +81,7 @@ export default function AuctionsPage() {
               {list.map((a) => (
                 <tr key={a.id} className="hover:bg-white/[0.03]">
                   <Td>
-                    <div className="font-semibold text-white">{a.name}</div>
+                    <div className="font-semibold text-cream-100">{a.name}</div>
                     {a.season && <div className="text-xs text-slate-400">Season {a.season}</div>}
                   </Td>
                   <Td>
@@ -224,7 +224,7 @@ export function AuctionDetailPage() {
         title={a.name}
         subtitle={
           <span className="flex items-center gap-2">
-            <StatusBadge status={a.status} /> Round {a.currentRound} · version {a.version}
+            <StatusBadge status={a.status} /> Round {a.currentRound}, version {a.version}
           </span>
         }
         actions={<Lifecycle auction={a} onChange={refresh} hasErrors={!!warnings.data?.some((w) => w.level === 'error')} />}
@@ -240,9 +240,9 @@ export function AuctionDetailPage() {
           <CardHeader title="Lifecycle" />
           <div className="space-y-2 p-5 text-sm text-slate-300">
             <p>
-              <strong className="text-white">Draft</strong> → configure freely. <strong className="text-white">Ready</strong> → setup validated, waiting to start.{' '}
-              <strong className="text-white">Live / Paused</strong> → run from Live Control. <strong className="text-white">Completed</strong> → results final (corrections still possible).{' '}
-              <strong className="text-white">Archived</strong> → read-only history.
+              <strong className="text-cream-100">Draft</strong> → configure freely. <strong className="text-cream-100">Ready</strong> → setup validated, waiting to start.{' '}
+              <strong className="text-cream-100">Live / Paused</strong> → run from Live Control. <strong className="text-cream-100">Completed</strong> → results final (corrections still possible).{' '}
+              <strong className="text-cream-100">Archived</strong> → read-only history.
             </p>
           </div>
         </Card>
@@ -402,7 +402,7 @@ function CompanyLogoUpload({ auctionId, hasLogo, onSaved }: { auctionId: string;
   return (
     <div className="flex flex-wrap items-center gap-3">
       <span className="text-sm font-medium text-slate-200">Event company logo</span>
-      <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-white hover:bg-white/5">
+      <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-cream-100 hover:bg-white/5">
         <Upload className="size-4" /> {hasLogo ? 'Replace logo' : 'Upload logo'}
         <input
           type="file"
@@ -650,17 +650,17 @@ function EnrollmentRowView({ e, money, preStart, closed, onChange }: { e: Enroll
   return (
     <tr className="hover:bg-white/[0.03]">
       <Td>
-        <div className="font-semibold text-white">{e.player.fullName}</div>
+        <div className="font-semibold text-cream-100">{e.player.fullName}</div>
         <div className="text-xs text-slate-400">
-          {e.player.employeeId} · {e.player.department ?? '—'}
+          {e.player.employeeId}, {e.player.department ?? '—'}
         </div>
       </Td>
       <Td>{ROLE_LABELS[e.player.role]}</Td>
       <Td>
         <StatusBadge status={e.status} />
         {e.sale && (
-          <div className="mt-1 text-xs text-emerald-300">
-            {e.sale.teamName} · {money(e.sale.amount)}
+          <div className="mt-1 text-xs text-cream-300">
+            {e.sale.teamName}, {money(e.sale.amount)}
           </div>
         )}
       </Td>
@@ -762,7 +762,7 @@ function AddPlayersDialog({ open, onOpenChange, auctionId, onAdded }: { open: bo
           <label key={p.id} className="flex cursor-pointer items-center gap-3 border-b border-white/5 px-3 py-2 text-sm hover:bg-white/5">
             <input
               type="checkbox"
-              className="size-4 accent-emerald-500"
+              className="size-4 accent-cream-500"
               checked={selected.has(p.id)}
               onChange={(e) => {
                 const next = new Set(selected);
@@ -771,7 +771,7 @@ function AddPlayersDialog({ open, onOpenChange, auctionId, onAdded }: { open: bo
                 setSelected(next);
               }}
             />
-            <span className="font-semibold text-white">{p.fullName}</span>
+            <span className="font-semibold text-cream-100">{p.fullName}</span>
             <span className="text-slate-400">{p.employeeId}</span>
             <span className="ml-auto text-slate-400">{ROLE_LABELS[p.role]}</span>
           </label>
@@ -779,7 +779,7 @@ function AddPlayersDialog({ open, onOpenChange, auctionId, onAdded }: { open: bo
         {q.data && !q.data.items.length && <p className="p-4 text-sm text-slate-400">No available players match. Add players on the Players page.</p>}
       </div>
       <p className="mt-2 text-xs text-slate-400">
-        Need more? <Link to="/admin/players" className="text-emerald-300 hover:underline">Manage players</Link>
+        Need more? <Link to="/admin/players" className="text-cream-300 hover:underline">Manage players</Link>
       </p>
     </Modal>
   );
@@ -856,7 +856,7 @@ function DeleteAuctionButton({ auction, onDeleted }: { auction: AuctionSummary; 
       >
         <div className="space-y-3">
           <p className="text-sm text-slate-300">
-            {auction.teams} teams · {auction.players} players · {auction.sold} sold · {auction.unsold} unsold
+            {auction.teams} teams, {auction.players} players, {auction.sold} sold, {auction.unsold} unsold
           </p>
           {hasResults && (
             <Field label="Type the event name to confirm" htmlFor={`del-${auction.id}`} hint={auction.name}>

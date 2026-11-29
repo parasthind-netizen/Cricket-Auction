@@ -101,7 +101,7 @@ export function EmailSettingsCard() {
       <CardHeader
         title={
           <span className="inline-flex items-center gap-2">
-            <Mail className="size-5 text-emerald-300" /> Email (SMTP)
+            <Mail className="size-5 text-cream-300" /> Email (SMTP)
           </span>
         }
         subtitle="Sends captains their login ID, password and the app link. Works with Google Workspace / Gmail, Microsoft 365, Amazon SES or any SMTP relay."
@@ -141,7 +141,7 @@ export function EmailSettingsCard() {
         </div>
 
         <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
-          <div className="text-sm font-semibold text-white">Send a test email</div>
+          <div className="text-sm font-semibold text-cream-100">Send a test email</div>
           <p className="mt-0.5 text-xs text-slate-400">Saves the settings above, then sends a short test message.</p>
           <div className="mt-3 flex flex-wrap items-end gap-2">
             <div className="min-w-0 flex-1">

@@ -73,13 +73,13 @@ function AuctionPicker() {
   if (!auctions.length) return <span className="text-sm text-slate-400">No auctions yet</span>;
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
-      <label htmlFor="auction-picker" className="hidden text-xs font-semibold uppercase tracking-wide text-slate-400 md:block">
+      <label htmlFor="auction-picker" className="hidden text-xs font-semibold text-slate-400 md:block">
         Event
       </label>
       <Select id="auction-picker" value={auctionId ?? ''} onChange={(e) => setAuctionId(e.target.value || null)} className="h-9 w-full truncate sm:w-72">
         {auctions.map((a) => (
           <option key={a.id} value={a.id}>
-            {a.name} · {a.status.toLowerCase()}
+            {a.name}, {a.status.toLowerCase()}
           </option>
         ))}
       </Select>
@@ -127,10 +127,10 @@ export default function AdminApp() {
   return (
     <Ctx.Provider value={ctx}>
       <div className="stadium min-h-screen lg:flex">
-        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-gold-400 focus:px-3 focus:py-2 focus:text-navy-950">
+        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-straw-400 focus:px-3 focus:py-2 focus:text-board-950">
           Skip to content
         </a>
-        <aside className={clsx('fixed inset-y-0 left-0 z-40 w-64 shrink-0 transform overflow-y-auto border-r border-white/[0.08] bg-navy-950/80 backdrop-blur-xl transition-transform duration-300 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0', navOpen ? 'translate-x-0' : '-translate-x-full')} aria-label="Admin navigation">
+        <aside className={clsx('fixed inset-y-0 left-0 z-40 w-64 shrink-0 transform overflow-y-auto border-r border-white/[0.08] bg-board-950/80 backdrop-blur-xl transition-transform duration-300 lg:sticky lg:top-0 lg:h-dvh lg:translate-x-0', navOpen ? 'translate-x-0' : '-translate-x-full')} aria-label="Admin navigation">
           <div className="flex items-center justify-between px-4 py-5">
             <Wordmark compact />
             <button className="rounded p-1 text-slate-300 lg:hidden" onClick={() => setNavOpen(false)} aria-label="Close menu">
@@ -148,15 +148,15 @@ export default function AdminApp() {
                   clsx(
                     'group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition-all duration-200',
                     isActive
-                      ? 'bg-gradient-to-r from-emerald-500/20 via-emerald-500/10 to-transparent text-emerald-200 shadow-[inset_0_0_0_1px_rgb(52_211_153/0.25)]'
-                      : 'text-slate-300 hover:translate-x-0.5 hover:bg-white/[0.05] hover:text-white',
+                      ? 'bg-gradient-to-r from-cream-500/20 via-cream-500/10 to-transparent text-cream-200 shadow-[inset_0_0_0_1px_rgb(52_211_153/0.25)]'
+                      : 'text-slate-300 hover:translate-x-0.5 hover:bg-white/[0.05] hover:text-cream-100',
                   )
                 }
               >
                 {({ isActive }) => (
                   <>
-                    {isActive && <span className="absolute inset-y-2 left-0 w-1 rounded-full bg-gradient-to-b from-emerald-300 to-teal-500 shadow-[0_0_12px_rgb(52_211_153/0.8)]" aria-hidden />}
-                    <Icon className={clsx('size-4 transition-colors', isActive ? 'text-emerald-300' : 'text-slate-400 group-hover:text-white')} aria-hidden />
+                    {isActive && <span className="absolute inset-y-2 left-0 w-1 rounded-full bg-gradient-to-b from-cream-300 to-cream-500" aria-hidden />}
+                    <Icon className={clsx('size-4 transition-colors', isActive ? 'text-cream-300' : 'text-slate-400 group-hover:text-cream-100')} aria-hidden />
                     {label}
                   </>
                 )}
@@ -166,7 +166,7 @@ export default function AdminApp() {
         </aside>
         {navOpen && <div className="fixed inset-0 z-30 bg-black/60 backdrop-blur-sm lg:hidden" onClick={() => setNavOpen(false)} aria-hidden />}
         <div className="min-w-0 flex-1">
-          <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-white/[0.08] bg-navy-950/70 px-3 py-2.5 backdrop-blur-xl sm:gap-3 sm:px-4">
+          <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-white/[0.08] bg-board-950/70 px-3 py-2.5 backdrop-blur-xl sm:gap-3 sm:px-4">
             <button className="shrink-0 rounded-lg p-1.5 text-slate-200 hover:bg-white/10 lg:hidden" onClick={() => setNavOpen(true)} aria-label="Open menu">
               <Menu className="size-5" />
             </button>
@@ -220,8 +220,8 @@ export function RequireAuction({ children }: { children: (auctionId: string) => 
   if (loading) return null;
   if (!auctionId)
     return (
-      <div className="rounded-2xl border border-white/10 bg-navy-900/70 p-8 text-center">
-        <h2 className="text-lg font-bold text-white">Create an auction first</h2>
+      <div className="rounded-2xl border border-white/10 bg-board-900/70 p-8 text-center">
+        <h2 className="text-lg font-bold text-cream-100">Create an auction first</h2>
         <p className="mt-1 text-sm text-slate-400">Most pages work on the event selected at the top. Create your first event to get started.</p>
         <Button variant="primary" className="mt-4" onClick={() => navigate('/admin/auctions')}>
           Go to Auctions

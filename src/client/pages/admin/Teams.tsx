@@ -73,9 +73,9 @@ function TeamsBody({ auctionId }: { auctionId: string }) {
                   <Td>{t.captain ? t.captain.displayName : <Badge tone="amber">No captain</Badge>}</Td>
                   <Td className="tabular">{money(t.initialBudget)}{t.budgetTotal !== t.initialBudget && <div className="text-xs text-sky-300">adjusted {money(t.budgetTotal)}</div>}</Td>
                   <Td className="tabular">{money(t.spent)}</Td>
-                  <Td className="tabular font-bold text-emerald-300">{money(t.remaining)}</Td>
+                  <Td className="tabular font-bold text-cream-300">{money(t.remaining)}</Td>
                   <Td className="tabular">{money(t.maxBid)}</Td>
-                  <Td className="tabular">{t.squadTotal} / {t.maxSquadSize ?? a.maxSquadSize}<div className="text-xs text-slate-400">min {t.minSquadSize ?? a.minSquadSize}{t.captainCounted ? ' · incl. captain' : ''}</div></Td>
+                  <Td className="tabular">{t.squadTotal} / {t.maxSquadSize ?? a.maxSquadSize}<div className="text-xs text-slate-400">min {t.minSquadSize ?? a.minSquadSize}{t.captainCounted ? ', incl. captain' : ''}</div></Td>
                   <Td className="text-xs text-slate-300">
                     {(Object.keys(ROLE_LABELS) as PlayerRole[]).map((r) => <span key={r} className="mr-2 whitespace-nowrap">{ROLE_LABELS[r].slice(0, 3)} {t.composition[r] ?? 0}{a.roleTargets?.[r] ? `/${a.roleTargets[r]}` : ''}</span>)}
                   </Td>
@@ -164,7 +164,7 @@ function TeamEditor({ auction, team, captains, onClose, onSaved }: { auction: Au
         <Field label="Min squad (blank = event default)" htmlFor="tmin"><Input id="tmin" type="number" min={0} value={f.minSquadSize} disabled={live} onChange={(e) => set('minSquadSize', e.target.value)} placeholder={String(auction.minSquadSize)} /></Field>
         <Field label="Max squad (blank = event default)" htmlFor="tmax"><Input id="tmax" type="number" min={1} value={f.maxSquadSize} disabled={live} onChange={(e) => set('maxSquadSize', e.target.value)} placeholder={String(auction.maxSquadSize)} /></Field>
         <Field label="Logo" htmlFor="tl" hint="PNG/JPEG/WebP. Re-encoded on the server.">
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-white hover:bg-white/5">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold text-cream-100 hover:bg-white/5">
             <Upload className="size-4" /> {logo ? logo.name : team?.logoId ? 'Replace logo' : 'Choose logo'}
             <input id="tl" type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => setLogo(e.target.files?.[0] ?? null)} />
           </label>
@@ -193,7 +193,7 @@ function AdjustDialog({ auction, team, onClose, onSaved }: { auction: AuctionDet
       {!allowed && <InfoNote tone="amber">Pause the auction before adjusting budgets.</InfoNote>}
       <div className="mt-3 grid gap-4">
         <Field label="Change (use a minus sign to deduct)" htmlFor="ad"><Input id="ad" type="number" value={delta} onChange={(e) => setDelta(e.target.value)} placeholder="500 or -250" /></Field>
-        <p className="tabular text-sm text-slate-300">Remaining {team.remaining} → <strong className={team.remaining + d < 0 ? 'text-rose-300' : 'text-emerald-300'}>{team.remaining + d}</strong></p>
+        <p className="tabular text-sm text-slate-300">Remaining {team.remaining} → <strong className={team.remaining + d < 0 ? 'text-rose-300' : 'text-cream-300'}>{team.remaining + d}</strong></p>
         <Field label="Reason" htmlFor="ar"><Textarea id="ar" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Sponsor bonus approved by HR" /></Field>
       </div>
     </Modal>
@@ -204,13 +204,13 @@ function LedgerDialog({ team, money, timezone, onClose }: { team: TeamRow; money
   const q = useQuery({ queryKey: ['ledger', team.id], queryFn: () => api.get<Array<{ id: string; type: string; amount: number; balanceAfter: number; reason: string | null; createdAt: string }>>(`/api/admin/teams/${team.id}/ledger`) });
   const total = q.data?.reduce((s, e) => s + e.amount, 0);
   return (
-    <Modal open onOpenChange={(o) => !o && onClose()} wide title={`Ledger — ${team.name}`} description={total !== undefined ? `Ledger balance ${money(total)} · team remaining ${money(team.remaining)} · ${total === team.remaining ? 'reconciles ✓' : 'MISMATCH'}` : undefined}>
+    <Modal open onOpenChange={(o) => !o && onClose()} wide title={`Ledger — ${team.name}`} description={total !== undefined ? `Ledger balance ${money(total)}, team remaining ${money(team.remaining)}, ${total === team.remaining ? 'reconciles ✓' : 'MISMATCH'}` : undefined}>
       {!q.data ? <LoadingBlock /> : (
         <Table>
           <thead><tr><Th>Time</Th><Th>Type</Th><Th>Amount</Th><Th>Balance after</Th><Th>Reason</Th></tr></thead>
           <tbody>
             {q.data.map((e) => (
-              <tr key={e.id}><Td className="text-xs text-slate-400">{formatDateTime(e.createdAt, timezone)}</Td><Td><Badge tone={e.type === 'PURCHASE' ? 'rose' : e.type === 'REVERSAL' ? 'sky' : e.type === 'ADJUSTMENT' ? 'amber' : 'emerald'}>{e.type}</Badge></Td><Td className={`tabular font-bold ${e.amount < 0 ? 'text-rose-300' : 'text-emerald-300'}`}>{e.amount > 0 ? '+' : ''}{e.amount}</Td><Td className="tabular">{e.balanceAfter}</Td><Td className="text-slate-300">{e.reason}</Td></tr>
+              <tr key={e.id}><Td className="text-xs text-slate-400">{formatDateTime(e.createdAt, timezone)}</Td><Td><Badge tone={e.type === 'PURCHASE' ? 'rose' : e.type === 'REVERSAL' ? 'sky' : e.type === 'ADJUSTMENT' ? 'amber' : 'emerald'}>{e.type}</Badge></Td><Td className={`tabular font-bold ${e.amount < 0 ? 'text-rose-300' : 'text-cream-300'}`}>{e.amount > 0 ? '+' : ''}{e.amount}</Td><Td className="tabular">{e.balanceAfter}</Td><Td className="text-slate-300">{e.reason}</Td></tr>
             ))}
           </tbody>
         </Table>
@@ -225,7 +225,7 @@ function TemplatesCard({ templates, onChange, teams }: { templates: Template[]; 
       <CardHeader title="Team templates" subtitle="Reusable names, colours and purses that can be copied into a new event. Templates never share financial state." />
       <div className="flex flex-wrap gap-2 p-4">
         {templates.map((t) => (
-          <span key={t.id} className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-navy-950/50 px-2 py-1">
+          <span key={t.id} className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-board-950/50 px-2 py-1">
             <TeamChip team={{ ...t, logoUrl: t.logoId ? `/media/${t.logoId}` : null }} size="sm" />
             <ConfirmButton size="sm" buttonVariant="ghost" title={`Delete template ${t.name}?`} description="Teams already created from it are not affected." confirmLabel="Delete" onConfirm={() => api.del(`/api/admin/team-templates/${t.id}`).then(onChange)}>×</ConfirmButton>
           </span>
@@ -265,7 +265,7 @@ function FromTemplatesDialog({ auctionId, templates, onClose, onSaved }: { aucti
       <div className="space-y-1">
         {templates.map((t) => (
           <label key={t.id} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 hover:bg-white/5">
-            <input type="checkbox" className="size-4 accent-emerald-500" checked={sel.has(t.id)} onChange={(e) => { const n = new Set(sel); if (e.target.checked) n.add(t.id); else n.delete(t.id); setSel(n); }} />
+            <input type="checkbox" className="size-4 accent-cream-500" checked={sel.has(t.id)} onChange={(e) => { const n = new Set(sel); if (e.target.checked) n.add(t.id); else n.delete(t.id); setSel(n); }} />
             <TeamChip team={{ ...t, logoUrl: t.logoId ? `/media/${t.logoId}` : null }} size="sm" />
           </label>
         ))}

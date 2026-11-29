@@ -24,7 +24,7 @@ export function SecretReveal({ title, value, note, onClose }: { title: string; v
   return (
     <Modal open onOpenChange={(o) => !o && onClose()} title={title} description={note} footer={<Button variant="primary" onClick={onClose}>Done</Button>}>
       <div className="flex items-center gap-2">
-        <code className="flex-1 break-all rounded-lg bg-navy-950 px-3 py-2 font-mono text-sm text-gold-300" data-testid="secret-value">{value}</code>
+        <code className="flex-1 break-all rounded-lg bg-board-950 px-3 py-2 font-mono text-sm text-straw-300" data-testid="secret-value">{value}</code>
         <Button icon={<Copy className="size-4" />} onClick={() => copy(value)}>Copy</Button>
       </div>
     </Modal>
@@ -75,7 +75,7 @@ export function UsersManager({ role }: { role: 'ADMIN' | 'CAPTAIN' }) {
                 const team = teams.data?.find((t) => t.captainUserId === u.id);
                 return (
                   <tr key={u.id} className="hover:bg-white/[0.03]">
-                    <Td><div className="font-semibold text-white">{u.displayName}</div>{u.email && <div className="text-xs text-slate-400">{u.email}</div>}</Td>
+                    <Td><div className="font-semibold text-cream-100">{u.displayName}</div>{u.email && <div className="text-xs text-slate-400">{u.email}</div>}</Td>
                     <Td className="font-mono text-slate-300">{role === 'CAPTAIN' ? (u.email ?? (looksLikeEmail(u.username) ? u.username : <span className="font-sans text-amber-300">No email — click Edit</span>)) : u.username}</Td>
                     <Td>
                       {u.isActive ? <Badge tone="emerald">Active</Badge> : <Badge tone="rose">Deactivated</Badge>}{' '}

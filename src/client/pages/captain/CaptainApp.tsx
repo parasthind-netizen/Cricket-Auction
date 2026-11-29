@@ -43,7 +43,7 @@ function Shell({ children, right }: { children: React.ReactNode; right?: React.R
   const navigate = useNavigate();
   return (
     <div className="stadium flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-white/[0.08] bg-navy-950/70 px-3 py-2 backdrop-blur-xl">
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-white/[0.08] bg-board-950/70 px-3 py-2 backdrop-blur-xl">
         <Link to="/captain" aria-label="My auctions">
           <Wordmark compact iconOnlyOnMobile />
         </Link>
@@ -65,16 +65,16 @@ function CaptainHome() {
   if (active.length === 1) return <Navigate to={`/captain/${active[0]!.auctionId}`} replace />;
   return (
     <Shell>
-      <h1 className="mb-4 text-2xl font-extrabold text-white">My auctions</h1>
+      <h1 className="mb-4 text-2xl font-extrabold text-cream-100">My auctions</h1>
       {!list.length ? (
         <Card><EmptyState title="You are not assigned to a team yet">Ask the HR administrator to assign you as a captain.</EmptyState></Card>
       ) : (
         <div className="space-y-3">
           {list.map((a) => (
-            <Link key={a.auctionId} to={`/captain/${a.auctionId}`} className="block rounded-2xl border border-white/10 bg-navy-900/80 p-4 hover:border-emerald-400/50">
+            <Link key={a.auctionId} to={`/captain/${a.auctionId}`} className="block rounded-2xl border border-white/10 bg-board-900/80 p-4 hover:border-cream-400/50">
               <div className="flex items-center justify-between">
                 <div>
-                  <div className="font-bold text-white">{a.auctionName}</div>
+                  <div className="font-bold text-cream-100">{a.auctionName}</div>
                   <div className="text-sm text-slate-400">Captain of {a.teamName}</div>
                 </div>
                 <StatusBadge status={a.status} />
@@ -121,7 +121,7 @@ function CaptainLive() {
     return (
       <Shell>
         <Card>
-          <EmptyState title={live.conn === 'revoked' ? 'Access changed' : 'Cannot join this auction'} action={<Link to="/captain" className="text-emerald-300 hover:underline">Back to my auctions</Link>}>
+          <EmptyState title={live.conn === 'revoked' ? 'Access changed' : 'Cannot join this auction'} action={<Link to="/captain" className="text-cream-300 hover:underline">Back to my auctions</Link>}>
             {live.error}
           </EmptyState>
         </Card>
@@ -148,7 +148,7 @@ function CaptainLive() {
         <div className="app-card mb-3 flex items-center justify-between gap-3 px-4 py-2.5 lg:mx-auto lg:w-full lg:max-w-md" data-testid="team-strip">
           <TeamChip team={team} size="sm" className="min-w-0" />
           <div className="tabular shrink-0 text-right text-xs text-slate-300">
-            <span className="text-sm font-extrabold text-emerald-300">{money(team.remaining)}</span> left · {team.squadCount}/{team.maxSquadSize}
+            <span className="text-sm font-extrabold text-cream-300">{money(team.remaining)}</span> left, squad {team.squadCount} of {team.maxSquadSize}
           </div>
         </div>
       )}
@@ -247,17 +247,17 @@ function BidTab({ s, live, remaining, celebrate }: { s: LiveSnapshot; live: Live
           <div className="app-card flex flex-1 flex-col items-center justify-center px-5 py-8 text-center" data-testid="waiting-card">
             {s.onDeck ? (
               <>
-                <Avatar name={s.onDeck.playerName} photoUrl={s.onDeck.photoUrl} role={s.onDeck.role} size={128} className="ring-4 ring-emerald-400/40 shadow-[0_0_50px_rgb(16_185_129/0.3)]" />
-                <div className="mt-5 text-xs font-bold uppercase tracking-[0.3em] text-gold-300">Up next</div>
-                <h2 className="display mt-1 max-w-full break-words text-3xl font-black uppercase leading-tight text-white">{s.onDeck.playerName}</h2>
+                <Avatar name={s.onDeck.playerName} photoUrl={s.onDeck.photoUrl} role={s.onDeck.role} size={128} className="ring-4 ring-cream-400/40" />
+                <div className="mt-5 text-xs font-bold text-straw-300">Up next</div>
+                <h2 className="display mt-1 max-w-full break-words text-3xl font-black uppercase leading-tight text-cream-100">{s.onDeck.playerName}</h2>
                 <p className="mt-1 text-slate-300">
-                  {ROLE_LABELS[s.onDeck.role]} · base <span className="tabular font-bold text-gold-300">{money(s.onDeck.basePrice)}</span>
+                  {ROLE_LABELS[s.onDeck.role]}, base price <span className="tabular font-bold text-straw-300">{money(s.onDeck.basePrice)}</span>
                 </p>
                 <p className="mt-4 text-sm text-slate-400">Bidding opens shortly. Stay on this screen.</p>
               </>
             ) : (
               <>
-                <div className="text-xl font-bold text-white">{s.auction.status === 'COMPLETED' ? 'The auction is complete' : s.auction.status === 'PAUSED' ? 'The auction is paused' : 'Waiting for the next player'}</div>
+                <div className="text-xl font-bold text-cream-100">{s.auction.status === 'COMPLETED' ? 'The auction is complete' : s.auction.status === 'PAUSED' ? 'The auction is paused' : 'Waiting for the next player'}</div>
                 <p className="mt-2 max-w-xs text-sm text-slate-400">
                   {s.auction.status === 'COMPLETED' ? 'Thanks for bidding! Open More (☰) to see your squad and the results.' : 'Stay on this screen: the next player appears here automatically.'}
                 </p>
@@ -270,15 +270,15 @@ function BidTab({ s, live, remaining, celebrate }: { s: LiveSnapshot; live: Live
   }
 
   const mine = !!team && lot.leadingTeamId === team.id;
-  const status = blocked ?? (leader ? `${leader.name} leads at ${money(lot.highestAmount)}` : `Opening bid · ${money(lot.basePrice)}`);
+  const status = blocked ?? (leader ? `${leader.name} leads at ${money(lot.highestAmount)}` : `Opening bid ${money(lot.basePrice)}`);
 
   return (
     <div className="flex flex-1 flex-col gap-3 text-center lg:mx-auto lg:w-full lg:max-w-md">
       <section className="app-card flex flex-1 flex-col items-center justify-center px-4 pb-6 pt-5" aria-label="Current player">
         <PhotoTimer lot={lot} remaining={remaining} total={Math.max(s.rules.playerTimerSec, Math.ceil((lot.remainingMs ?? 0) / 1000))} />
-        <h1 className="display mt-6 max-w-full break-words text-3xl font-black uppercase leading-tight text-white sm:text-4xl">{lot.playerName}</h1>
+        <h1 className="display mt-6 max-w-full break-words text-3xl font-black uppercase leading-tight text-cream-100 sm:text-4xl">{lot.playerName}</h1>
         <p className="mt-1 text-sm text-slate-400">
-          {ROLE_LABELS[lot.role]} · base <span className="tabular font-semibold text-slate-200">{money(lot.basePrice)}</span>
+          {ROLE_LABELS[lot.role]}, base price <span className="tabular font-semibold text-slate-200">{money(lot.basePrice)}</span>
         </p>
       </section>
 
@@ -299,7 +299,7 @@ function BidTab({ s, live, remaining, celebrate }: { s: LiveSnapshot; live: Live
             <Loader2 className="size-9 animate-spin" aria-label="Sending your bid" />
           ) : mine ? (
             <>
-              <span className="text-xs font-extrabold uppercase tracking-[0.3em]">You're leading</span>
+              <span className="text-xs font-extrabold">You're leading</span>
               <span className="tabular display text-3xl font-black sm:text-4xl">{money(lot.highestAmount)}</span>
             </>
           ) : (
@@ -329,7 +329,7 @@ function BidTab({ s, live, remaining, celebrate }: { s: LiveSnapshot; live: Live
                     }}
                     className={clsx(
                       'tabular min-w-0 flex-1 rounded-xl border px-1 py-2.5 text-sm font-bold transition-colors',
-                      amount === v ? 'border-emerald-400 bg-emerald-500/20 text-emerald-100' : 'border-white/15 bg-navy-900 text-slate-200 hover:bg-white/5',
+                      amount === v ? 'border-cream-400 bg-cream-500/20 text-cream-100' : 'border-white/15 bg-board-900 text-slate-200 hover:bg-white/5',
                     )}
                   >
                     {money(v)}
@@ -350,14 +350,14 @@ function BidTab({ s, live, remaining, celebrate }: { s: LiveSnapshot; live: Live
                     setCustom(e.target.value);
                     setChosen(e.target.value === '' ? null : Number(e.target.value));
                   }}
-                  className="tabular h-10 min-w-0 flex-1 rounded-xl border border-white/15 bg-navy-950 px-3 text-white focus:border-emerald-400 focus:outline-none"
+                  className="tabular h-10 min-w-0 flex-1 rounded-xl border border-white/15 bg-board-950 px-3 text-cream-100 focus:border-cream-400 focus:outline-none"
                   aria-label="Other bid amount"
                 />
               </label>
               {amountProblem && <p className="mt-2 text-xs text-amber-200">{amountProblem}</p>}
             </div>
           ) : (
-            <button type="button" className="mt-1 text-sm font-semibold text-emerald-300 hover:underline" onClick={() => setShowCustom(true)}>
+            <button type="button" className="mt-1 text-sm font-semibold text-cream-300 hover:underline" onClick={() => setShowCustom(true)}>
               Bid a higher amount
             </button>
           )
@@ -376,7 +376,7 @@ function PhotoTimer({ lot, remaining, total }: { lot: NonNullable<LiveSnapshot['
   const secs = remaining === null ? null : Math.max(0, Math.ceil(remaining / 1000));
   const paused = lot.status === 'PAUSED';
   const frac = remaining === null ? 1 : Math.max(0, Math.min(1, remaining / Math.max(1, total * 1000)));
-  const color = paused ? '#94a3b8' : secs !== null && secs <= 5 ? '#fb7185' : secs !== null && secs <= 10 ? '#fbbf24' : '#34d399';
+  const color = paused ? '#857f6d' : secs !== null && secs <= 5 ? '#cf4136' : secs !== null && secs <= 10 ? '#c8a24e' : '#f1e6c8';
   const inset = stroke + 7;
   return (
     <div className="relative" style={{ width: size, height: size }} role="timer" aria-label={paused ? 'Paused' : secs !== null ? `${secs} seconds left` : 'Timer'}>
@@ -417,8 +417,8 @@ function SquadTab({ s, teamId, rosters }: { s: LiveSnapshot; teamId: string | nu
         <div><div className="text-xs text-slate-400">Initial purse</div><div className="tabular font-bold">{money(team.initialBudget)}</div></div>
         <div><div className="text-xs text-slate-400">Adjusted budget</div><div className="tabular font-bold">{money(team.budgetTotal)}</div></div>
         <div><div className="text-xs text-slate-400">Spent</div><div className="tabular font-bold">{money(team.spent)}</div></div>
-        <div><div className="text-xs text-slate-400">Remaining</div><div className="tabular font-bold text-emerald-300">{money(team.remaining)}</div></div>
-        <div><div className="text-xs text-slate-400">Leading commitment</div><div className="tabular font-bold text-gold-300">{money(team.commitment)}</div></div>
+        <div><div className="text-xs text-slate-400">Remaining</div><div className="tabular font-bold text-cream-300">{money(team.remaining)}</div></div>
+        <div><div className="text-xs text-slate-400">Leading commitment</div><div className="tabular font-bold text-straw-300">{money(team.commitment)}</div></div>
         <div><div className="text-xs text-slate-400">Max legal next bid</div><div className="tabular font-bold">{money(team.maxBid)}</div></div>
         <div><div className="text-xs text-slate-400">Squad</div><div className="tabular font-bold">{team.squadCount} (min {team.minSquadSize}, max {team.maxSquadSize})</div></div>
         {s.rules.reserveForMinSquad && <div><div className="text-xs text-slate-400">Reserved for min squad</div><div className="tabular font-bold">{money(reserve)}</div></div>}
@@ -427,12 +427,12 @@ function SquadTab({ s, teamId, rosters }: { s: LiveSnapshot; teamId: string | nu
         <ul className="divide-y divide-white/5">
           {players.map((p, i) => (
             <li key={i} className="flex items-center gap-3 px-4 py-2.5">
-              <Avatar name={p.name} photoUrl={p.photoUrl} role={p.role ?? undefined} size={40} className={p.isCaptain ? 'ring-gold-400/70' : ''} />
+              <Avatar name={p.name} photoUrl={p.photoUrl} role={p.role ?? undefined} size={40} className={p.isCaptain ? 'ring-straw-400/70' : ''} />
               <div className="min-w-0 flex-1">
-                <div className="truncate font-semibold text-white">{p.name}</div>
-                <div className="text-xs text-slate-400">{p.isCaptain ? 'Playing captain · counts as one squad member' : `${p.role ? ROLE_LABELS[p.role] : ''}${p.department ? ` · ${p.department}` : ''}`}</div>
+                <div className="truncate font-semibold text-cream-100">{p.name}</div>
+                <div className="text-xs text-slate-400">{p.isCaptain ? 'Playing captain, counts as one squad member' : `${p.role ? ROLE_LABELS[p.role] : ''}${p.department ? `, ${p.department}` : ''}`}</div>
               </div>
-              {p.isCaptain ? <span className="rounded-full bg-gold-400/20 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-gold-300">Captain</span> : <span className="tabular font-bold text-emerald-300">{money(p.amount)}</span>}
+              {p.isCaptain ? <span className="rounded-full bg-straw-400/20 px-2 py-0.5 text-xs font-black text-straw-300">Captain</span> : <span className="tabular font-bold text-cream-300">{money(p.amount)}</span>}
             </li>
           ))}
           {!players.length && <li className="px-4 py-6 text-center text-sm text-slate-400">No players yet.</li>}
@@ -453,7 +453,7 @@ function TeamsTab({ s, rosters, myTeamId }: { s: LiveSnapshot; rosters: ReturnTy
           <Card key={t.id} className="p-3">
             <div className="flex items-center justify-between">
               <TeamChip team={t} size="sm" />
-              <span className="tabular text-xs text-slate-400">{t.squadCount} players · {money(t.remaining)} left</span>
+              <span className="tabular text-xs text-slate-400">{t.squadCount} players, {money(t.remaining)} left</span>
             </div>
             {players.length > 0 && (
               <ul className="mt-2 space-y-0.5 text-sm">
@@ -477,18 +477,18 @@ function ResultsTab({ s }: { s: LiveSnapshot }) {
   return (
     <Card>
       <div className="grid grid-cols-3 gap-2 p-4 text-center text-sm">
-        <div><div className="tabular text-2xl font-black text-emerald-300">{s.progress.sold}</div>sold</div>
+        <div><div className="tabular text-2xl font-black text-cream-300">{s.progress.sold}</div>sold</div>
         <div><div className="tabular text-2xl font-black text-rose-300">{s.progress.unsold}</div>unsold</div>
-        <div><div className="tabular text-2xl font-black text-white">{s.progress.pending + s.progress.live}</div>to go</div>
+        <div><div className="tabular text-2xl font-black text-cream-100">{s.progress.pending + s.progress.live}</div>to go</div>
       </div>
       <ul className="divide-y divide-white/5 border-t border-white/10">
         {s.recentSales.map((x, i) => {
           const t = s.teams.find((tt) => tt.id === x.teamId);
           return (
             <li key={i} className="flex items-center justify-between px-4 py-2 text-sm">
-              <span className="font-semibold text-white">{x.playerName}</span>
+              <span className="font-semibold text-cream-100">{x.playerName}</span>
               <span className="text-slate-300">{t?.name}</span>
-              <span className="tabular font-bold text-emerald-300">{money(x.amount)}</span>
+              <span className="tabular font-bold text-cream-300">{money(x.amount)}</span>
             </li>
           );
         })}

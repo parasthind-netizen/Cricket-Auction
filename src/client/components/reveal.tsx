@@ -70,7 +70,7 @@ export function RevealStage({ snapshot: s, celebrate }: { snapshot: LiveSnapshot
           aria-hidden
         />
       )}
-      {celebrate && <Confetti colors={[highlightTeam?.primaryColor ?? '#10b981', highlightTeam?.secondaryColor ?? '#f5c542', '#ffffff']} />}
+      {celebrate && <Confetti colors={[highlightTeam?.primaryColor ?? '#c8a24e', highlightTeam?.secondaryColor ?? '#f1e6c8', '#ffffff']} />}
       <div className="relative z-10 flex min-h-0 flex-1 flex-col">
         <Slide slide={slide} s={s} money={money} teamOf={teamOf} />
       </div>
@@ -84,7 +84,7 @@ function Slide({ slide, s, money, teamOf }: { slide: RevealSlide; s: LiveSnapsho
     case 'INTRO':
       return (
         <div className="flex flex-1 flex-col justify-center">
-          <Heading icon={<Sparkles className="size-4" />} eyebrow={`${s.auction.name} · auction complete`} title="The results are in" teaser="Here is how the auction played out…" />
+          <Heading icon={<Sparkles className="size-4" />} eyebrow={`${s.auction.name} is complete`} title="The results are in" teaser="Here is how the auction played out…" />
           <div className="mx-auto mt-[4vh] grid w-full max-w-5xl grid-cols-2 gap-3 lg:grid-cols-4">
             <Stat label="Players sold" delay={1}>
               <CountUp value={slide.playersSold} delayMs={1000} />
@@ -112,16 +112,16 @@ function Slide({ slide, s, money, teamOf }: { slide: RevealSlide; s: LiveSnapsho
         <div className="flex flex-1 flex-col justify-center">
           <Heading icon={<Flame className="size-4" />} eyebrow="Award" title="Biggest bidding war" teaser={`${slide.bidCount} bids for one player…`} />
           <div className="reveal-in mt-[3vh] flex flex-col items-center gap-[1.4vh] text-center" style={at(1.6)}>
-            <Avatar name={slide.player.name} photoUrl={slide.player.photoUrl} role={slide.player.role ?? undefined} size={avatarSize(0.13)} className="ring-4 ring-orange-400/60 shadow-[0_0_60px_rgb(251_146_60/0.35)]" />
+            <Avatar name={slide.player.name} photoUrl={slide.player.photoUrl} role={slide.player.role ?? undefined} size={avatarSize(0.13)} className="ring-4 ring-orange-400/60" />
             <PlayerName name={slide.player.name} role={slide.player.role} />
             <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-slate-300" style={{ fontSize: 'clamp(1rem, 2.4vh, 1.5rem)' }}>
               won by <TeamChip team={teamOf(slide.teamId)} size={chipSize()} /> for
-              <span className="tabular display font-black text-gold-300" style={{ fontSize: 'clamp(1.6rem, 5vh, 3.25rem)' }}>
+              <span className="tabular display font-black text-straw-300" style={{ fontSize: 'clamp(1.6rem, 5vh, 3.25rem)' }}>
                 {money(slide.amount)}
               </span>
             </div>
             <div className="text-slate-400">
-              {slide.bidCount} bids · base price {money(slide.basePrice)}
+              {slide.bidCount} bids, base price {money(slide.basePrice)}
             </div>
           </div>
         </div>
@@ -133,7 +133,7 @@ function Slide({ slide, s, money, teamOf }: { slide: RevealSlide; s: LiveSnapsho
           <Heading icon={<Crown className="size-4" />} eyebrow="Award" title="Most expensive player" teaser="The biggest bid of the auction goes to…" />
           <div className="mt-[2.5vh] flex flex-col items-center gap-[1.2vh] text-center">
             <div className="reveal-in" style={at(1.5)}>
-              <Avatar name={slide.player.name} photoUrl={slide.player.photoUrl} role={slide.player.role ?? undefined} size={avatarSize(0.13)} className="ring-4 ring-gold-400/70 shadow-[0_0_70px_rgb(245_197_66/0.4)]" />
+              <Avatar name={slide.player.name} photoUrl={slide.player.photoUrl} role={slide.player.role ?? undefined} size={avatarSize(0.13)} className="ring-4 ring-straw-400/70" />
             </div>
             <div className="reveal-in" style={at(1.8)}>
               <PlayerName name={slide.player.name} role={slide.player.role} />
@@ -141,7 +141,7 @@ function Slide({ slide, s, money, teamOf }: { slide: RevealSlide; s: LiveSnapsho
             <div className="reveal-in" style={at(2.1)}>
               <TeamChip team={teamOf(slide.teamId)} size={chipSize()} />
             </div>
-            <div className="reveal-in tabular display text-gold-shine font-black leading-none" style={{ fontSize: 'clamp(2.5rem, min(10vh, 13vw), 7rem)', ...at(2.4) }}>
+            <div className="reveal-in tabular display text-cream-100 font-black leading-none" style={{ fontSize: 'clamp(2.5rem, min(10vh, 13vw), 7rem)', ...at(2.4) }}>
               <CountUp value={slide.amount} format={money} delayMs={2400} />
             </div>
             {slide.amount > slide.basePrice && slide.basePrice > 0 && (
@@ -168,7 +168,7 @@ function TeamSlide({ rt, teamCount, team, money }: { rt: RevealTeam; teamCount: 
       {/* Left: the rank and the team. */}
       <div className="flex min-w-0 flex-col items-center justify-center text-center">
         <Eyebrow icon={champion ? <Trophy className="size-4" /> : undefined}>{champion ? 'Most valuable squad' : 'Squad value ranking'}</Eyebrow>
-        <div className={clsx('rank-slam display mt-[1vh] font-black leading-none', champion ? 'text-gold-shine' : 'text-gradient')} style={{ fontSize: champion ? 'clamp(4rem, 16vh, 11rem)' : 'clamp(3.25rem, 13vh, 8.5rem)' }}>
+        <div className={clsx('rank-slam display mt-[1vh] font-black leading-none', champion ? 'text-cream-100' : 'text-cream-100')} style={{ fontSize: champion ? 'clamp(4rem, 16vh, 11rem)' : 'clamp(3.25rem, 13vh, 8.5rem)' }}>
           #{rt.rank}
         </div>
         <div className="text-slate-400" style={{ fontSize: 'clamp(0.85rem, 1.9vh, 1.15rem)' }}>
@@ -176,7 +176,7 @@ function TeamSlide({ rt, teamCount, team, money }: { rt: RevealTeam; teamCount: 
         </div>
         <div className="reveal-in mt-[2vh] flex flex-col items-center gap-[1vh]" style={at(1.1)}>
           <TeamBadge team={team} size={avatarSize(champion ? 0.13 : 0.11)} />
-          <div className="display font-black uppercase leading-tight text-white" style={{ fontSize: 'clamp(1.6rem, min(5.5vh, 8vw), 3.5rem)' }}>
+          <div className="display font-black uppercase leading-tight text-cream-100" style={{ fontSize: 'clamp(1.6rem, min(5.5vh, 8vw), 3.5rem)' }}>
             {team?.name ?? 'Team'}
           </div>
           {team?.captainName && <div className="text-sm text-slate-400">Captain: {team.captainName}</div>}
@@ -208,13 +208,13 @@ function SquadList({ rt, team, money }: { rt: RevealTeam; team: PublicTeam | und
   // Shrinks (and clips very long squads) before anything else on the slide does.
   return (
     <div className="reveal-in flex min-h-0 min-w-0 flex-col" style={at(2.4)}>
-        <div className="mb-2 text-xs font-bold uppercase tracking-[0.25em] text-slate-400">Squad</div>
+        <div className="mb-2 text-xs font-bold text-slate-400">Squad</div>
         <ul className="grid min-h-0 auto-rows-min grid-cols-1 content-start gap-1.5 overflow-hidden sm:grid-cols-2" aria-label={`${team?.name ?? 'Team'} squad`}>
           {rt.players.map((p, i) => (
             <li key={`${p.name}-${i}`} className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-white/[0.04] px-3 py-[0.7vh]" style={{ fontSize: 'clamp(0.8rem, 1.75vh, 1.05rem)' }}>
               <span className="flex min-w-0 items-center gap-2">
-                {p.isCaptain && <span className="rounded bg-gold-400/20 px-1.5 text-[0.75em] font-black text-gold-200">C</span>}
-                <span className="truncate font-semibold text-white">{p.name}</span>
+                {p.isCaptain && <span className="rounded bg-straw-400/20 px-1.5 text-[0.75em] font-black text-straw-200">C</span>}
+                <span className="truncate font-semibold text-cream-100">{p.name}</span>
               </span>
               <span className="tabular shrink-0 text-slate-300">{p.isCaptain ? 'Captain' : money(p.amount)}</span>
             </li>
@@ -240,21 +240,21 @@ function Standings({ teams, money, teamOf }: { teams: RevealTeam[]; money: Money
               key={rt.teamId}
               className={clsx(
                 'reveal-in flex min-w-0 items-center gap-3 rounded-2xl border px-3 py-[0.9vh]',
-                champion ? 'border-gold-400/60 bg-gold-400/10 shadow-[0_0_40px_rgb(245_197_66/0.25)]' : 'border-white/10 bg-white/[0.04]',
+                champion ? 'border-straw-400/60 bg-straw-400/10' : 'border-white/10 bg-white/[0.04]',
               )}
               style={at(0.6 + fromBottom * 0.4)}
             >
-              <span className={clsx('display w-10 shrink-0 text-center font-black', champion ? 'text-gold-300' : 'text-slate-300')} style={{ fontSize: 'clamp(1.1rem, 3vh, 1.9rem)' }}>
+              <span className={clsx('display w-10 shrink-0 text-center font-black', champion ? 'text-straw-300' : 'text-slate-300')} style={{ fontSize: 'clamp(1.1rem, 3vh, 1.9rem)' }}>
                 {champion ? <Trophy className="mx-auto size-[1.2em]" aria-label="1" /> : `#${rt.rank}`}
               </span>
               <TeamChip team={team} className="min-w-0 flex-1 sm:w-60 sm:flex-none" />
               <div className="relative hidden h-3 flex-1 overflow-hidden rounded-full bg-white/5 sm:block" aria-hidden>
                 <div
                   className="bar-grow absolute inset-y-0 left-0 rounded-full"
-                  style={{ width: `${(rt.squadValue / max) * 100}%`, background: `linear-gradient(90deg, ${team?.primaryColor ?? '#10b981'}, ${team?.secondaryColor ?? '#f5c542'})`, ...at(0.9 + fromBottom * 0.4) }}
+                  style={{ width: `${(rt.squadValue / max) * 100}%`, background: `linear-gradient(90deg, ${team?.primaryColor ?? '#c8a24e'}, ${team?.secondaryColor ?? '#f1e6c8'})`, ...at(0.9 + fromBottom * 0.4) }}
                 />
               </div>
-              <span className={clsx('tabular shrink-0 text-right font-black', champion ? 'text-gold-200' : 'text-white')} style={{ fontSize: 'clamp(0.95rem, 2.4vh, 1.5rem)' }}>
+              <span className={clsx('tabular shrink-0 text-right font-black', champion ? 'text-straw-200' : 'text-cream-100')} style={{ fontSize: 'clamp(0.95rem, 2.4vh, 1.5rem)' }}>
                 {money(rt.squadValue)}
               </span>
               <span className="hidden w-24 shrink-0 text-right text-sm text-slate-400 md:block">{rt.squadCount} {rt.squadCount === 1 ? 'player' : 'players'}</span>
@@ -270,7 +270,7 @@ function Heading({ icon, eyebrow, title, teaser }: { icon: ReactNode; eyebrow: s
   return (
     <div className="text-center">
       <Eyebrow icon={icon}>{eyebrow}</Eyebrow>
-      <h2 className="reveal-in display text-gradient mt-[1.2vh] font-black uppercase leading-none" style={{ fontSize: 'clamp(1.9rem, min(7vh, 9vw), 5rem)', ...at(0.15) }}>
+      <h2 className="reveal-in display text-cream-100 mt-[1.2vh] font-black uppercase leading-none" style={{ fontSize: 'clamp(1.9rem, min(7vh, 9vw), 5rem)', ...at(0.15) }}>
         {title}
       </h2>
       {teaser && (
@@ -284,7 +284,7 @@ function Heading({ icon, eyebrow, title, teaser }: { icon: ReactNode; eyebrow: s
 
 function Eyebrow({ icon, children }: { icon?: ReactNode; children: ReactNode }) {
   return (
-    <div className="reveal-in inline-flex max-w-full items-center gap-2 rounded-full border border-gold-400/30 bg-gold-400/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.25em] text-gold-200">
+    <div className="reveal-in inline-flex max-w-full items-center gap-2 rounded-full border border-straw-400/30 bg-straw-400/10 px-3 py-1 text-xs font-bold text-straw-200">
       {icon}
       <span className="truncate">{children}</span>
     </div>
@@ -293,12 +293,12 @@ function Eyebrow({ icon, children }: { icon?: ReactNode; children: ReactNode }) 
 
 function Stat({ label, children, sub, delay, highlight }: { label: string; children: ReactNode; sub?: string; delay: number; highlight?: boolean }) {
   return (
-    <div className={clsx('reveal-in min-w-0 rounded-2xl border px-3 py-[1.2vh] text-center', highlight ? 'border-gold-400/40 bg-gold-400/10' : 'border-white/10 bg-white/[0.04]')} style={at(delay)}>
-      <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">{label}</div>
-      <div className="tabular display mt-0.5 truncate font-black text-white" style={{ fontSize: 'clamp(1.1rem, min(3.6vh, 5.5vw), 2.3rem)' }}>
+    <div className={clsx('reveal-in min-w-0 rounded-2xl border px-3 py-[1.2vh] text-center', highlight ? 'border-straw-400/40 bg-straw-400/10' : 'border-white/10 bg-white/[0.04]')} style={at(delay)}>
+      <div className="text-xs font-bold text-slate-400">{label}</div>
+      <div className="tabular display mt-0.5 truncate font-black text-cream-100" style={{ fontSize: 'clamp(1.1rem, min(3.6vh, 5.5vw), 2.3rem)' }}>
         {children}
       </div>
-      {sub && <div className="tabular text-sm text-gold-200">{sub}</div>}
+      {sub && <div className="tabular text-sm text-straw-200">{sub}</div>}
     </div>
   );
 }
@@ -306,7 +306,7 @@ function Stat({ label, children, sub, delay, highlight }: { label: string; child
 function PlayerName({ name, role }: { name: string; role: PlayerRole | null }) {
   return (
     <div>
-      <div className="display font-black uppercase leading-tight text-white" style={{ fontSize: 'clamp(1.8rem, min(6vh, 9vw), 4rem)' }}>
+      <div className="display font-black uppercase leading-tight text-cream-100" style={{ fontSize: 'clamp(1.8rem, min(6vh, 9vw), 4rem)' }}>
         {name}
       </div>
       {role && <div className="text-slate-300">{ROLE_LABELS[role]}</div>}
@@ -318,9 +318,9 @@ function TeamBadge({ team, size }: { team: PublicTeam | undefined; size: number 
   if (!team) return null;
   const style = { width: size, height: size };
   return team.logoUrl ? (
-    <img src={team.logoUrl} alt="" className="rounded-2xl object-contain p-1 shadow-[0_0_50px_rgb(255_255_255/0.15)]" style={{ ...style, background: team.primaryColor }} />
+    <img src={team.logoUrl} alt="" className="rounded-2xl object-contain p-1" style={{ ...style, background: team.primaryColor }} />
   ) : (
-    <span className="flex items-center justify-center rounded-2xl font-black shadow-[0_0_50px_rgb(255_255_255/0.15)]" style={{ ...style, background: team.primaryColor, color: team.secondaryColor, fontSize: size * 0.34 }} aria-hidden>
+    <span className="flex items-center justify-center rounded-2xl font-black" style={{ ...style, background: team.primaryColor, color: team.secondaryColor, fontSize: size * 0.34 }} aria-hidden>
       {team.shortName}
     </span>
   );
@@ -331,7 +331,7 @@ function Steps({ step, total }: { step: number; total: number }) {
     <div className="relative z-10 mt-[1.5vh] flex items-center justify-center gap-1.5" aria-label={`Slide ${step + 1} of ${total}`}>
       {total <= 16 ? (
         Array.from({ length: total }, (_, i) => (
-          <span key={i} className={clsx('h-1.5 rounded-full transition-all duration-500', i === step ? 'w-7 bg-gold-300' : i < step ? 'w-1.5 bg-white/50' : 'w-1.5 bg-white/15')} />
+          <span key={i} className={clsx('h-1.5 rounded-full transition-all duration-500', i === step ? 'w-7 bg-straw-300' : i < step ? 'w-1.5 bg-white/50' : 'w-1.5 bg-white/15')} />
         ))
       ) : (
         <span className="tabular text-xs text-slate-400">
