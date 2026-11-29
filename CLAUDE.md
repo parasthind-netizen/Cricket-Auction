@@ -50,7 +50,7 @@ docs/         ADMIN_GUIDE, AUCTION_RULES, ARCHITECTURE, DEPLOYMENT, LOAD_TEST
 8. **Recovery barrier:** API and worker register in `ServiceInstance` before serving/processing; unclean restarts, graceful stops and stale peer heartbeats recovery-pause LIVE auctions. Never auto-sell after downtime.
 9. **Hand-written DB constraints** live at the end of `prisma/migrations/*_init/migration.sql` (partial unique indexes, CHECKs, extra FKs). Prisma does not know about the partial indexes — review every generated migration and never let it drop them. `tests/integration/reports-imports.test.ts` asserts they exist.
 10. **Sounds/celebrations only from fresh, unseen events** (`src/shared/sync.ts`). Snapshots and replays are silent; rejected bids are never broadcast. Each device unlocks audio itself.
-11. **Archive, don't delete** history (auctions, players, teams, sales, bids, corrections).
+11. **Archive, don't delete** history (auctions, players, teams, sales, bids, corrections). One owner-approved exception: an admin may permanently delete a whole event that is not live/paused (`deleteAuction`); events with results require typing the exact event name. Players, captain accounts and the audit log are never deleted with it.
 12. **The primary admin login is fixed** to `admin@techsarasolutions.com` (`src/shared/accounts.ts`). Deployment tooling must not offer a way to pick another login, and the account cannot be deactivated. Do not change this without the organisation's approval.
 
 ## Gotchas

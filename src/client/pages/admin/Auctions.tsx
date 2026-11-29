@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
-import { Archive, Play, Plus, Rocket, Undo2, Upload, UserPlus } from 'lucide-react';
+import { Archive, Play, Plus, Rocket, Trash2, Undo2, Upload, UserPlus } from 'lucide-react';
 import type { SetupWarning } from '@shared/rules';
 import { formatDateTime, formatPoints } from '@shared/format';
 import { ROLE_LABELS } from '@shared/types';
@@ -94,16 +94,19 @@ export default function AuctionsPage() {
                   </Td>
                   <Td className="text-slate-400">{a.eventDate ? formatDateTime(a.eventDate) : '—'}</Td>
                   <Td className="text-right">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => {
-                        setAuctionId(a.id);
-                        navigate(`/admin/auctions/${a.id}`);
-                      }}
-                    >
-                      Configure
-                    </Button>
+                    <div className="flex justify-end gap-1">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          setAuctionId(a.id);
+                          navigate(`/admin/auctions/${a.id}`);
+                        }}
+                      >
+                        Configure
+                      </Button>
+                      <DeleteAuctionButton auction={a} onDeleted={() => void qc.invalidateQueries({ queryKey: ['auctions'] })} />
+                    </div>
                   </Td>
                 </tr>
               ))}
@@ -782,3 +785,87 @@ function AddPlayersDialog({ open, onOpenChange, auctionId, onAdded }: { open: bo
   );
 }
 
+
+/**
+ * Permanently delete an event that is not running. Events with results
+ * (completed, archived or any sales) ask for the exact event name.
+ */
+function DeleteAuctionButton({ auction, onDeleted }: { auction: AuctionSummary; onDeleted: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const running = auction.status === 'LIVE' || auction.status === 'PAUSED';
+  const hasResults = auction.status === 'COMPLETED' || auction.status === 'ARCHIVED' || auction.sold > 0 || auction.unsold > 0;
+  const close = () => {
+    setOpen(false);
+    setTyped('');
+    setError(null);
+  };
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="ghost"
+        icon={<Trash2 className="size-4 text-rose-300" />}
+        disabled={running}
+        title={running ? 'End the event in Live Control before deleting it' : undefined}
+        aria-label={`Delete ${auction.name}`}
+        onClick={() => setOpen(true)}
+      >
+        <span className="hidden xl:inline">Delete</span>
+      </Button>
+      <Modal
+        open={open}
+        onOpenChange={(o) => (o ? setOpen(true) : close())}
+        title={`Delete “${auction.name}”?`}
+        description={
+          hasResults
+            ? 'This permanently erases the event and all its results: teams, squads, sales and bids. Players and captain accounts are kept. This cannot be undone.'
+            : 'This event never started. Its teams, enrolled players and settings are removed. Players and captain accounts are kept.'
+        }
+        footer={
+          <>
+            <Button variant="ghost" onClick={close}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              loading={busy}
+              disabled={hasResults && typed.trim() !== auction.name.trim()}
+              data-testid="confirm-delete-auction"
+              onClick={async () => {
+                setBusy(true);
+                setError(null);
+                try {
+                  await api.post(`/api/admin/auctions/${auction.id}/delete`, { confirmName: typed });
+                  toast.success(`“${auction.name}” deleted`);
+                  close();
+                  onDeleted();
+                } catch (e) {
+                  setError(errorMessage(e));
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Delete permanently
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <p className="text-sm text-slate-300">
+            {auction.teams} teams · {auction.players} players · {auction.sold} sold · {auction.unsold} unsold
+          </p>
+          {hasResults && (
+            <Field label="Type the event name to confirm" htmlFor={`del-${auction.id}`} hint={auction.name}>
+              <Input id={`del-${auction.id}`} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" placeholder={auction.name} />
+            </Field>
+          )}
+          {error && <ErrorNote>{error}</ErrorNote>}
+        </div>
+      </Modal>
+    </>
+  );
+}

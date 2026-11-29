@@ -16,6 +16,7 @@ import {
   archiveAuction,
   auctionDto,
   createAuction,
+  deleteAuction,
   listAuctions,
   revertToDraft,
   setupWarnings,
@@ -313,6 +314,11 @@ export function adminRouter(ctx: Ctx, realtime: RealtimeInfo) {
   r.post('/auctions/:id/archive', async (req, res) => {
     await archiveAuction(ctx, actorOf(req), String(req.params.id));
     res.json({ ok: true });
+  });
+  // Permanent delete (not while live/paused). Events with results need the exact name typed.
+  r.post('/auctions/:id/delete', async (req, res) => {
+    const confirmName = typeof req.body?.confirmName === 'string' ? req.body.confirmName : undefined;
+    res.json(await deleteAuction(ctx, actorOf(req), String(req.params.id), confirmName));
   });
   r.post('/auctions/:id/company-logo', upload.single('file'), async (req, res) => {
     const id = String(req.params.id);

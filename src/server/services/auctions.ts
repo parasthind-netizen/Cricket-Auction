@@ -16,6 +16,7 @@ import type { Actor, Ctx } from '../domain/context';
 import { squadRulesOf, teamFundsOf } from '../domain/rules-of';
 import { emitEvent, withAuctionTx } from '../domain/tx';
 import { createAudienceLinkInTx } from './audience';
+import { bus } from '../realtime/bus';
 
 const RULE_FIELDS = [
   'defaultBasePrice',
@@ -313,4 +314,56 @@ export async function listAuctions(ctx: Ctx, opts: { includeArchived?: boolean }
 export function auctionDto(a: Auction) {
   const { audiencePinHash, ...rest } = a;
   return { ...rest, audiencePinEnabled: !!audiencePinHash };
+}
+
+/**
+ * Permanently delete an event that is not running. Draft/ready events (never
+ * started) need a simple confirmation; events with results (completed,
+ * archived, or any bids) need the admin to type the event's exact name.
+ * Players and captain accounts are shared across events and stay. The audit
+ * log keeps its history and records the deletion.
+ */
+export async function deleteAuction(ctx: Ctx, actor: Actor, auctionId: string, confirmName?: string) {
+  const result = await withAuctionTx(ctx, auctionId, async (tx) => {
+    const auction = await tx.auction.findUnique({ where: { id: auctionId } });
+    if (!auction) throw notFound('Auction');
+    if (auction.status === 'LIVE' || auction.status === 'PAUSED') {
+      throw invalidState('This event is running. End it in Live Control before deleting it.');
+    }
+    const where = { auctionId };
+    const counts = {
+      teams: await tx.team.count({ where }),
+      players: await tx.enrollment.count({ where }),
+      sales: await tx.sale.count({ where }),
+      bids: await tx.bid.count({ where }),
+    };
+    const hasResults = auction.status === 'COMPLETED' || auction.status === 'ARCHIVED' || counts.bids > 0;
+    if (hasResults && (confirmName ?? '').trim() !== auction.name.trim()) {
+      throw validation(`Type the event name exactly ("${auction.name}") to delete it and all its results.`);
+    }
+    const captainIds = (await tx.team.findMany({ where: { auctionId, captainUserId: { not: null } }, select: { captainUserId: true } })).map((t) => t.captainUserId!);
+    // Children before parents (foreign keys are RESTRICT).
+    await tx.correction.deleteMany({ where });
+    await tx.ledgerEntry.deleteMany({ where });
+    await tx.rosterEntry.deleteMany({ where });
+    await tx.sale.deleteMany({ where });
+    await tx.bid.deleteMany({ where });
+    await tx.auction.update({ where: { id: auctionId }, data: { activeAppearanceId: null, onDeckAppearanceId: null, lastResultAppearanceId: null } });
+    await tx.appearance.deleteMany({ where });
+    await tx.round.deleteMany({ where });
+    await tx.enrollment.deleteMany({ where });
+    await tx.team.deleteMany({ where });
+    await tx.audienceSession.deleteMany({ where });
+    await tx.audienceLink.deleteMany({ where });
+    await tx.audioSlotConfig.deleteMany({ where });
+    await tx.auctionEvent.deleteMany({ where });
+    await tx.job.deleteMany({ where });
+    await tx.auction.delete({ where: { id: auctionId } });
+    await writeAudit(tx, actor, { action: 'auction.delete', auctionId, entityType: 'Auction', entityId: auctionId, before: { name: auction.name, status: auction.status, ...counts } });
+    return { name: auction.name, captainIds, counts };
+  });
+  // Live screens still open on this event are disconnected straight away.
+  bus.emitTyped('audience-access-changed', { auctionId });
+  if (result.captainIds.length) bus.emitTyped('captain-access-changed', { auctionId, userIds: result.captainIds });
+  return { name: result.name, ...result.counts };
 }

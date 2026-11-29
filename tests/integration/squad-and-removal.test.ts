@@ -4,7 +4,7 @@ import { PRIMARY_ADMIN_USERNAME } from '../../src/shared/accounts';
 import { maxLegalBid, reservedFunds } from '../../src/shared/rules';
 import { squadRulesOf, teamFundsOf } from '../../src/server/domain/rules-of';
 import { buildRosters, buildSnapshot } from '../../src/server/domain/snapshot';
-import { setupWarnings } from '../../src/server/services/auctions';
+import { deleteAuction, setupWarnings } from '../../src/server/services/auctions';
 import { deletePlayer } from '../../src/server/services/players';
 import { archiveTeam, updateTeam } from '../../src/server/services/teams';
 import { createUser, deleteUser } from '../../src/server/services/users';
@@ -113,5 +113,37 @@ describe('removing captains, players and teams', () => {
     await archiveTeam(ctx, f.admin, f.teamIds[2]!);
     expect((await ctx.db.team.findUniqueOrThrow({ where: { id: f.teamIds[2] } })).archivedAt).not.toBeNull();
     await expect(archiveTeam(ctx, f.admin, f.teamIds[0]!)).rejects.toThrow(/bids or players/);
+  });
+});
+
+describe('deleting an event', () => {
+  it('deletes a draft event with a simple confirmation and leaves other events alone', async () => {
+    const keep = await seedAuction(ctx);
+    const draft = await seedAuction(ctx, { start: false });
+    const out = await deleteAuction(ctx, draft.admin, draft.auctionId);
+    expect(out).toMatchObject({ teams: 3, sales: 0 });
+    expect(await ctx.db.auction.findUnique({ where: { id: draft.auctionId } })).toBeNull();
+    expect(await ctx.db.team.count({ where: { auctionId: draft.auctionId } })).toBe(0);
+    // Shared records stay: players and captain accounts.
+    expect(await ctx.db.player.count({ where: { id: { in: draft.playerIds } } })).toBe(draft.playerIds.length);
+    expect(await ctx.db.user.count({ where: { id: { in: draft.captains.map((c) => c.userId!) } } })).toBe(3);
+    // The other event is untouched.
+    expect(await ctx.db.team.count({ where: { auctionId: keep.auctionId } })).toBe(3);
+  });
+
+  it('needs the exact name for an event with results, then erases them; never while running', async () => {
+    const f = await seedAuction(ctx);
+    expect((await sellTo(f, 0)).ok).toBe(true);
+    await expect(deleteAuction(ctx, f.admin, f.auctionId)).rejects.toThrow(/running/);
+    await run(ctx, f.admin, f.auctionId, { type: 'AUCTION_COMPLETE' });
+    const name = (await ctx.db.auction.findUniqueOrThrow({ where: { id: f.auctionId } })).name;
+    await expect(deleteAuction(ctx, f.admin, f.auctionId, 'wrong name')).rejects.toThrow(/Type the event name/);
+    const out = await deleteAuction(ctx, f.admin, f.auctionId, name);
+    expect(out).toMatchObject({ name, sales: 1, bids: 1 });
+    for (const table of ['sale', 'bid', 'appearance', 'enrollment', 'team', 'rosterEntry', 'ledgerEntry', 'auctionEvent'] as const) {
+      expect(await (ctx.db[table] as unknown as { count: (a: unknown) => Promise<number> }).count({ where: { auctionId: f.auctionId } }), table).toBe(0);
+    }
+    // The audit log keeps its history and records the deletion.
+    expect(await ctx.db.auditLog.count({ where: { action: 'auction.delete', entityId: f.auctionId } })).toBe(1);
   });
 });
