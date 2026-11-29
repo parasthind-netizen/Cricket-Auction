@@ -133,16 +133,29 @@ export function useLiveAuction<S extends LiveSnapshot = LiveSnapshot>(
 
     const pingTimer = setInterval(ping, 10_000);
     const resyncTimer = setInterval(() => resync(), 20_000);
-    const onVisible = () => document.visibilityState === 'visible' && resync();
+    // Phones pause background tabs: catch up the moment the screen is back (tab shown,
+    // window focused, page restored from the back/forward cache) and on reconnect.
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (!socket.connected) socket.connect();
+      resync();
+    };
     const onOffline = () => setState((s) => ({ ...s, conn: 'offline', synced: false }));
-    const onOnline = () => socket.connected || socket.connect();
+    const onOnline = () => {
+      if (!socket.connected) socket.connect();
+      resync();
+    };
     document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', onVisible);
+    window.addEventListener('pageshow', onVisible);
     window.addEventListener('offline', onOffline);
     window.addEventListener('online', onOnline);
     return () => {
       clearInterval(pingTimer);
       clearInterval(resyncTimer);
       document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', onVisible);
+      window.removeEventListener('pageshow', onVisible);
       window.removeEventListener('offline', onOffline);
       window.removeEventListener('online', onOnline);
       socket.removeAllListeners();
@@ -213,4 +226,20 @@ export function useRosters(auctionId: string | null, rostersVersion: number | un
     };
   }, [auctionId, rostersVersion, mode]);
   return data;
+}
+
+/**
+ * Remaining ms of the event's start countdown, ticking locally from the moment
+ * the snapshot arrived (same clock handling as the lot timer). null when none.
+ */
+export function useStartCountdown(countdownMs: number | null | undefined, receivedAt: number, rtt: number): number | null {
+  const [now, setNow] = useState(() => performance.now());
+  const left = countdownMs ? countdownMs - (now - receivedAt) - rtt / 2 : 0;
+  const running = left > 0;
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => setNow(performance.now()), 100);
+    return () => clearInterval(id);
+  }, [running]);
+  return running ? left : null;
 }

@@ -170,6 +170,7 @@ export async function buildSnapshot(ctx: Ctx, auctionId: string, audience: Audie
           pauseReason: auction.pauseReason,
           musicPlaying: auction.musicPlaying,
           musicChangedAt: auction.musicChangedAt?.toISOString() ?? null,
+          countdownMs: auction.startCountdownUntil && auction.startCountdownUntil.getTime() > now.getTime() ? auction.startCountdownUntil.getTime() - now.getTime() : null,
         },
         rules: {
           ...bidRules,

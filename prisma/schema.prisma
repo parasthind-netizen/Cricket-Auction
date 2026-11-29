@@ -317,6 +317,8 @@ model Auction {
   musicChangedAt         DateTime? @db.Timestamptz(3)
   /// Results reveal after the event ends: index of the slide shown on live screens (null = not revealing).
   revealStep             Int?
+  /// When the event starts: live screens count down to this moment, then show the teams.
+  startCountdownUntil    DateTime? @db.Timestamptz(3)
   pausedAt               DateTime? @db.Timestamptz(3)
   pauseReason            String?
   recoveryRequired       Boolean   @default(false)

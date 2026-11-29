@@ -208,6 +208,7 @@ test('admin actions and bids reach every audience screen in real time', async ({
   await step(
     'Start event',
     async () => {
+      await admin.getByLabel('Start countdown').selectOption('0');
       await admin.getByRole('button', { name: 'Start event' }).click();
       await admin.getByRole('alertdialog').getByRole('button', { name: 'Start event' }).click();
     },

@@ -6,7 +6,7 @@ import type { LiveSnapshot } from '@shared/types';
 import { api, ApiError, errorMessage } from '../../lib/api';
 import { audio, useAudioState } from '../../lib/audio';
 import { playEffect, useAudioSync } from '../../lib/effects';
-import { useCountdown, useLiveAuction, useRosters } from '../../lib/live';
+import { useCountdown, useLiveAuction, useRosters, useStartCountdown } from '../../lib/live';
 import { ProjectorView } from '../../components/projector';
 import { SoundControls } from '../../components/live-widgets';
 import { Wordmark } from '../../components/brand';
@@ -93,6 +93,7 @@ function LiveAudience({ auctionId, projector, onLost }: { auctionId: string; pro
   const s = live.snapshot;
   useAudioSync(s);
   const remaining = useCountdown(s?.lot, live.receivedAt, live.rtt);
+  const startCountdown = useStartCountdown(s?.auction.countdownMs, live.receivedAt, live.rtt);
   const rosters = useRosters(auctionId, s?.display.showRosters ? s.rostersVersion : undefined, 'audience');
 
   useEffect(() => {
@@ -147,6 +148,7 @@ function LiveAudience({ auctionId, projector, onLost }: { auctionId: string; pro
   return (
     <div className={projector && !controlsVisible ? 'cursor-none' : undefined}>
       <ProjectorView
+        countdownMs={startCountdown}
         snapshot={s}
         remainingMs={remaining}
         conn={live.conn}

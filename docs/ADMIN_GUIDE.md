@@ -137,7 +137,10 @@ Phones and laptops start **muted**, so the room does not echo. The projector is 
 
 ## 12. Start the event
 
-1. Open **Live Control** and click **Start event**, then confirm.
+1. Open **Live Control**. Next to **Start event**, pick a **Countdown** (Off, 5, 10, 15, 20, 30 or 60 seconds; 10 s by default).
+2. Click **Start event**, then confirm. The projector, every audience phone and every captain's phone count down together ("The auction starts in 10 … 9 …", with a tick for the last 5 seconds).
+3. When the countdown ends, the live screens show **Meet the teams**: every team in a card with its logo, captain, purse and squad. This screen stays until you put the first player on deck (and returns whenever the stage is waiting for the next player).
+4. Then **Put … on deck** and **Start bidding** as usual.
 
 ## 13. Auction each player
 

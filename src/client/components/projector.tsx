@@ -5,7 +5,7 @@ import type { LiveSnapshot, RostersPayload } from '@shared/types';
 import { ROLE_LABELS } from '@shared/types';
 import { formatPoints } from '@shared/format';
 import { LogoMark, StadiumArt } from './brand';
-import { Avatar, Countdown, moneyOf, PlayerCard, ResultBanner, SalesTicker, TeamBudgetGrid, TeamChip } from './live-widgets';
+import { Avatar, Countdown, moneyOf, PlayerCard, ResultBanner, SalesTicker, StartCountdown, TeamBudgetGrid, TeamChip } from './live-widgets';
 import { RevealStage } from './reveal';
 import { Bump } from './ui';
 import type { ConnState } from '../lib/live';
@@ -23,10 +23,12 @@ export interface ProjectorProps {
    * the bottom bar beside the sales ticker so they never cover team budgets.
    */
   controls?: ReactNode;
+  /** Start-of-event countdown still running (ms), from useStartCountdown. */
+  countdownMs?: number | null;
 }
 
 /** 16:9 broadcast layout (1920×1080 target) that also reflows for phones. */
-export function ProjectorView({ snapshot: s, remainingMs, conn, rosters, celebrate, showSquads, preview, controls }: ProjectorProps) {
+export function ProjectorView({ snapshot: s, remainingMs, conn, rosters, celebrate, showSquads, preview, controls, countdownMs }: ProjectorProps) {
   const money = moneyOf(s);
   const lot = s.lot;
   const leader = s.teams.find((t) => t.id === lot?.leadingTeamId);
@@ -37,7 +39,9 @@ export function ProjectorView({ snapshot: s, remainingMs, conn, rosters, celebra
   const vh = useViewportHeight(preview ? 1080 : undefined);
   const avatarSize = Math.round(Math.max(110, Math.min(220, vh * 0.22)));
   const timerSize = Math.round(Math.max(96, Math.min(180, vh * 0.17)));
-  const sideTeams = s.display.showBudgets && !(showSquads || completed);
+  const counting = !!countdownMs && !completed;
+  const showcase = !counting && status === 'LIVE' && !lot && !s.onDeck && !s.lastResult && !showSquads;
+  const sideTeams = s.display.showBudgets && !(showSquads || completed) && !counting && !showcase;
   return (
     <div className={clsx('stadium pitch-lines relative flex flex-col overflow-hidden text-white', preview ? 'h-full' : 'min-h-dvh lg:h-dvh')}>
       {s.auction.backgroundUrl && <BackgroundImage url={s.auction.backgroundUrl} dim={s.display.backgroundDim ?? 60} />}
@@ -79,6 +83,8 @@ export function ProjectorView({ snapshot: s, remainingMs, conn, rosters, celebra
             {lot && <div className="mt-6"><PlayerCard lot={lot} money={money} /></div>}
             {lot && <div className="mt-4 text-2xl">Current bid <span className="tabular font-black text-gold-300">{lot.highestAmount !== null ? money(lot.highestAmount) : '—'}</span> {leader && <TeamChip team={leader} />}</div>}
           </StatusScreen>
+        ) : counting ? (
+          <StartCountdown ms={countdownMs!} />
         ) : completed && s.reveal && !showSquads ? (
           <RevealStage snapshot={s} celebrate={celebrate === `reveal:${s.reveal.step}`} />
         ) : completed && !showSquads ? (
@@ -132,6 +138,8 @@ export function ProjectorView({ snapshot: s, remainingMs, conn, rosters, celebra
               <div className="text-xl text-slate-300">{ROLE_LABELS[s.onDeck.role]} · base {money(s.onDeck.basePrice)}</div>
             </div>
           </StatusScreen>
+        ) : showcase ? (
+          <TeamsShowcase s={s} />
         ) : (
           <StatusScreen icon={<StadiumArt className="w-72" />} title={status === 'LIVE' ? 'Next player coming up' : 'Welcome to the auction'} subtitle={status === 'LIVE' ? 'The auctioneer is selecting the next player.' : 'The auction will begin shortly. Grab a seat!'} />
         )}
@@ -257,5 +265,73 @@ function BackgroundImage({ url, dim }: { url: string; dim: number }) {
         aria-hidden
       />
     </>
+  );
+}
+
+/**
+ * "Meet the teams": every team in a card (logo, name, captain, purse, squad),
+ * shown after the start countdown and whenever the stage is waiting for the
+ * next player.
+ */
+function TeamsShowcase({ s }: { s: LiveSnapshot }) {
+  const money = moneyOf(s);
+  const n = s.teams.length;
+  const cols = n <= 4 ? Math.max(n, 1) : n <= 6 ? 3 : 4;
+  const compact = n > 8;
+  return (
+    <section className="flex min-h-0 flex-1 flex-col" aria-label="Meet the teams" data-testid="teams-showcase">
+      <div className="text-center">
+        <div className="reveal-in text-xs font-bold uppercase tracking-[0.35em] text-gold-300 sm:text-sm">{s.auction.name}</div>
+        <h2 className="reveal-in display text-gradient mt-1 font-black uppercase leading-none" style={{ fontSize: 'clamp(2rem, 6.5vh, 4.25rem)', animationDelay: '0.1s' }}>
+          Meet the teams
+        </h2>
+        <p className="reveal-in mt-1.5 text-slate-300" style={{ animationDelay: '0.2s' }}>
+          Next player coming up…
+        </p>
+      </div>
+      <div
+        className="mt-[3vh] grid min-h-0 flex-1 grid-cols-1 content-center gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(var(--cols),minmax(0,1fr))] lg:gap-4"
+        style={{ '--cols': cols } as CSSProperties}
+      >
+        {s.teams.map((t, i) => (
+          <article
+            key={t.id}
+            data-testid="team-card"
+            className="reveal-in glass relative min-w-0 overflow-hidden rounded-3xl border border-white/10"
+            style={{ animationDelay: `${0.3 + i * 0.12}s`, padding: compact ? '0.9rem' : 'clamp(1rem, 2.4vh, 1.6rem)' }}
+          >
+            <div className="pointer-events-none absolute inset-0 opacity-60" style={{ background: `radial-gradient(circle at 12% 0%, ${t.primaryColor}70, transparent 62%)` }} aria-hidden />
+            <span className="absolute inset-x-0 top-0 h-1" style={{ background: `linear-gradient(90deg, ${t.primaryColor}, ${t.secondaryColor})` }} aria-hidden />
+            <div className="relative flex min-w-0 items-center gap-3">
+              {t.logoUrl ? (
+                <img src={t.logoUrl} alt="" className="shrink-0 rounded-2xl object-contain p-1" style={{ width: compact ? 48 : 'clamp(52px, 8vh, 84px)', height: compact ? 48 : 'clamp(52px, 8vh, 84px)', background: t.primaryColor }} />
+              ) : (
+                <span className="flex shrink-0 items-center justify-center rounded-2xl font-black" style={{ width: compact ? 48 : 'clamp(52px, 8vh, 84px)', height: compact ? 48 : 'clamp(52px, 8vh, 84px)', background: t.primaryColor, color: t.secondaryColor, fontSize: compact ? 16 : 'clamp(18px, 2.6vh, 26px)' }} aria-hidden>
+                  {t.shortName}
+                </span>
+              )}
+              <div className="min-w-0">
+                <div className="display truncate font-black uppercase leading-tight text-white" style={{ fontSize: compact ? '1.05rem' : 'clamp(1.15rem, 2.8vh, 1.8rem)' }}>
+                  {t.name}
+                </div>
+                {t.captainName && <div className="truncate text-sm text-slate-300">Captain · {t.captainName}</div>}
+              </div>
+            </div>
+            <div className="relative mt-3 grid grid-cols-2 gap-2">
+              <div className="rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2">
+                <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Purse</div>
+                <div className="tabular truncate font-extrabold text-emerald-300" style={{ fontSize: compact ? '0.95rem' : 'clamp(1rem, 2.2vh, 1.4rem)' }}>{t.remaining === null ? '—' : money(t.remaining)}</div>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2">
+                <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">Squad</div>
+                <div className="tabular font-extrabold text-white" style={{ fontSize: compact ? '0.95rem' : 'clamp(1rem, 2.2vh, 1.4rem)' }}>
+                  {t.squadCount}/{t.maxSquadSize}
+                </div>
+              </div>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
   );
 }

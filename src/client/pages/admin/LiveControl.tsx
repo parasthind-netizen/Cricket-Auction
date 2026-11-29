@@ -13,12 +13,12 @@ import { ROLE_LABELS } from '@shared/types';
 import { formatDateTime } from '@shared/format';
 import { api, errorMessage } from '../../lib/api';
 import { newKey } from '../../lib/keys';
-import { useCountdown, useLiveAuction } from '../../lib/live';
+import { useCountdown, useLiveAuction, useStartCountdown } from '../../lib/live';
 import { playEffect, useAudioSync } from '../../lib/effects';
 import type { EnrollmentRow } from '../../lib/admin-types';
 import { Avatar, ConnectionPill, Countdown, moneyOf, PlayerCard, ResultBanner, SoundControls, TeamChip } from '../../components/live-widgets';
 import { ProjectorView, ScaledPreview } from '../../components/projector';
-import { Badge, Bump, Button, Card, CardHeader, ConfirmButton, EmptyState, Input, LoadingBlock, PageHeader, StatusBadge, Toggle } from '../../components/ui';
+import { Badge, Bump, Button, Card, CardHeader, ConfirmButton, EmptyState, Input, LoadingBlock, PageHeader, Select, StatusBadge, Toggle } from '../../components/ui';
 import { RequireAuction } from './AdminApp';
 
 export default function LiveControlPage() {
@@ -42,6 +42,8 @@ function LiveConsole({ auctionId }: { auctionId: string }) {
   const s = live.snapshot;
   useAudioSync(s);
   const remaining = useCountdown(s?.lot, live.receivedAt, live.rtt);
+  const startCountdown = useStartCountdown(s?.auction.countdownMs, live.receivedAt, live.rtt);
+  const [countdownSec, setCountdownSec] = useState(10);
 
   const run = async (command: AnyCommand, ok: string, opts: { idempotencyKey?: string } = {}) => {
     try {
@@ -109,10 +111,36 @@ function LiveConsole({ auctionId }: { auctionId: string }) {
       <Card>
         <div className="flex flex-wrap items-center gap-2 p-4">
           {status === 'READY' && (
-            <ConfirmButton buttonVariant="primary" variant="primary" icon={<Play className="size-4" />} title="Start the event?" description="The event goes live; players are then put up for bidding one at a time." confirmLabel="Start event" disabled={!canControl} onConfirm={() => run({ type: 'AUCTION_START' }, 'Event is live')}>
-              Start event
-            </ConfirmButton>
+            <>
+              <label className="flex items-center gap-2 text-sm text-slate-300">
+                Countdown
+                <Select aria-label="Start countdown" className="h-9 w-24" value={countdownSec} onChange={(e) => setCountdownSec(Number(e.target.value))} disabled={!canControl}>
+                  {[0, 5, 10, 15, 20, 30, 60].map((v) => (
+                    <option key={v} value={v}>
+                      {v === 0 ? 'Off' : `${v} s`}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <ConfirmButton
+                buttonVariant="primary"
+                variant="primary"
+                icon={<Play className="size-4" />}
+                title="Start the event?"
+                description={
+                  countdownSec > 0
+                    ? `A ${countdownSec}-second countdown runs on the projector and every phone, then all teams are shown. After that, put the first player on deck and start bidding.`
+                    : 'The event goes live and the teams are shown on the live screens. Then put the first player on deck and start bidding.'
+                }
+                confirmLabel="Start event"
+                disabled={!canControl}
+                onConfirm={() => run({ type: 'AUCTION_START', countdownSec }, countdownSec > 0 ? `Event is live — ${countdownSec}-second countdown started` : 'Event is live')}
+              >
+                Start event
+              </ConfirmButton>
+            </>
           )}
+          {status === 'LIVE' && startCountdown !== null && <Badge tone="gold">Countdown on screens: {Math.ceil(startCountdown / 1000)} s</Badge>}
           {status === 'LIVE' && (
             <Button variant="gold" icon={<Pause className="size-4" />} disabled={!canControl} onClick={() => run({ type: 'AUCTION_PAUSE', reason: 'Paused by the organiser' }, 'Paused — timer frozen')}>
               Pause
@@ -204,7 +232,7 @@ function LiveConsole({ auctionId }: { auctionId: string }) {
             <CardHeader title="Public display preview" subtitle="Exactly what the projector shows (scaled)." actions={<ProjectorLinkButtons auctionId={auctionId} />} />
             <div className="p-3">
               <ScaledPreview>
-                <ProjectorView snapshot={s} remainingMs={remaining} conn={live.conn} celebrate={celebrate} preview />
+                <ProjectorView snapshot={s} remainingMs={remaining} conn={live.conn} celebrate={celebrate} countdownMs={startCountdown} preview />
               </ScaledPreview>
             </div>
           </Card>

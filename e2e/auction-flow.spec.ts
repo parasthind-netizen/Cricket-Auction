@@ -81,6 +81,7 @@ test('full live auction flow across admin, captains and projector', async ({ bro
   await expect(c2.getByText('Bravo Bolts').first()).toBeVisible();
 
   // ---------- Start event, put first player on deck, start bidding ----------
+  await admin.getByLabel('Start countdown').selectOption('0');
   await admin.getByRole('button', { name: 'Start event' }).click();
   await admin.getByRole('alertdialog').getByRole('button', { name: 'Start event' }).click();
   await admin.getByRole('button', { name: /^Put .* on deck$/ }).click();

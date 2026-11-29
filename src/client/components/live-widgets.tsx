@@ -401,3 +401,22 @@ export function SoundControls({ compact }: { compact?: boolean }) {
     </div>
   );
 }
+
+/** Big start-of-event countdown ("The auction starts in 10 … 9 …"); ticks for the last 5 seconds. */
+export function StartCountdown({ ms, compact }: { ms: number; compact?: boolean }) {
+  const secs = Math.max(1, Math.ceil(ms / 1000));
+  const last = useRef<number | null>(null);
+  useEffect(() => {
+    if (secs <= 5 && last.current !== secs) audio.play('TICK');
+    last.current = secs;
+  }, [secs]);
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center py-6 text-center" data-testid="start-countdown" role="timer" aria-label={`The auction starts in ${secs} seconds`}>
+      <div className="text-sm font-bold uppercase tracking-[0.35em] text-gold-300 sm:text-base">The auction starts in</div>
+      <div key={secs} className="rank-slam tabular display text-gold-shine font-black leading-none" style={{ fontSize: compact ? 'clamp(6rem, 30vw, 9rem)' : 'clamp(7rem, 36vh, 22rem)' }}>
+        {secs}
+      </div>
+      <div className="mt-6 text-base text-slate-300 sm:text-lg">Get ready, captains!</div>
+    </div>
+  );
+}

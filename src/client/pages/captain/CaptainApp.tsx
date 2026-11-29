@@ -14,9 +14,9 @@ import { useAuth } from '../../lib/auth';
 import { audio } from '../../lib/audio';
 import { playEffect, useAudioSync } from '../../lib/effects';
 import { newKey } from '../../lib/keys';
-import { useCountdown, useLiveAuction, useRosters } from '../../lib/live';
+import { useCountdown, useLiveAuction, useRosters, useStartCountdown } from '../../lib/live';
 import { Wordmark } from '../../components/brand';
-import { Avatar, ConnectionPill, moneyOf, ResultBanner, SoundControls, TeamBudgetGrid, TeamChip } from '../../components/live-widgets';
+import { Avatar, ConnectionPill, moneyOf, ResultBanner, SoundControls, StartCountdown, TeamBudgetGrid, TeamChip } from '../../components/live-widgets';
 import { Button, Card, EmptyState, LoadingBlock, Modal, StatusBadge, Tabs } from '../../components/ui';
 
 interface CaptainAuction {
@@ -42,7 +42,7 @@ function Shell({ children, right }: { children: React.ReactNode; right?: React.R
   const { logout, me } = useAuth();
   const navigate = useNavigate();
   return (
-    <div className="stadium min-h-screen">
+    <div className="stadium flex min-h-dvh flex-col">
       <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-white/[0.08] bg-navy-950/70 px-3 py-2 backdrop-blur-xl">
         <Link to="/captain" aria-label="My auctions">
           <Wordmark compact iconOnlyOnMobile />
@@ -52,7 +52,7 @@ function Shell({ children, right }: { children: React.ReactNode; right?: React.R
           <Button size="sm" variant="ghost" aria-label={`Sign out ${me?.user.displayName ?? ''}`} icon={<LogOut className="size-4" />} onClick={() => void logout().then(() => navigate('/login'))} />
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-3 py-4">{children}</main>
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col p-4">{children}</main>
     </div>
   );
 }
@@ -145,11 +145,16 @@ function CaptainLive() {
       }
     >
       {team && (
-        <p className="mb-2 text-center text-xs text-slate-400">
-          <span className="font-semibold text-slate-200">{team.name}</span> · <span className="tabular">{money(team.remaining)}</span> left · squad <span className="tabular">{team.squadCount}/{team.maxSquadSize}</span>
-        </p>
+        <div className="app-card mb-3 flex items-center justify-between gap-3 px-4 py-2.5 lg:mx-auto lg:w-full lg:max-w-md" data-testid="team-strip">
+          <TeamChip team={team} size="sm" className="min-w-0" />
+          <div className="tabular shrink-0 text-right text-xs text-slate-300">
+            <span className="text-sm font-extrabold text-emerald-300">{money(team.remaining)}</span> left · {team.squadCount}/{team.maxSquadSize}
+          </div>
+        </div>
       )}
-      <BidTab s={s} live={live} remaining={remaining} celebrate={celebrate} />
+      <div className="flex flex-1 flex-col">
+        <BidTab s={s} live={live} remaining={remaining} celebrate={celebrate} />
+      </div>
       <Modal open={moreOpen} onOpenChange={setMoreOpen} title={team?.name ?? 'Auction'} description="Your squad, every team's purse, and the results so far." wide>
         <Tabs
           tabs={[
@@ -167,6 +172,7 @@ type Live = ReturnType<typeof useLiveAuction<LiveSnapshot>>;
 
 function BidTab({ s, live, remaining, celebrate }: { s: LiveSnapshot; live: Live; remaining: number | null; celebrate: string | null }) {
   const [inFlight, setInFlight] = useState(false);
+  const startCountdown = useStartCountdown(s.auction.countdownMs, live.receivedAt, live.rtt);
   const money = moneyOf(s);
   const lot = s.lot;
   const team = s.teams.find((t) => t.id === live.myTeamId) ?? null;
@@ -223,19 +229,41 @@ function BidTab({ s, live, remaining, celebrate }: { s: LiveSnapshot; live: Live
 
   if (!lot) {
     return (
-      <div className="space-y-4">
-        {s.reveal ? (
-          <div className="flex min-h-[70vh] flex-col">
+      // Fills the screen below the team strip; content centred (laptops: a centred column).
+      <div className="flex flex-1 flex-col gap-3 lg:mx-auto lg:w-full lg:max-w-3xl">
+        {startCountdown !== null ? (
+          <div className="app-card flex flex-1 flex-col">
+            <StartCountdown ms={startCountdown} compact />
+          </div>
+        ) : s.reveal ? (
+          <div className="flex min-h-[70vh] flex-1 flex-col">
             <RevealStage snapshot={s} celebrate={celebrate === `reveal:${s.reveal.step}`} />
           </div>
         ) : s.lastResult ? (
-          <ResultBanner result={s.lastResult} snapshot={s} celebrate={celebrate === s.lastResult.appearanceId} />
+          <div className="flex flex-1 flex-col justify-center">
+            <ResultBanner result={s.lastResult} snapshot={s} celebrate={celebrate === s.lastResult.appearanceId} />
+          </div>
         ) : (
-          <Card>
-            <EmptyState title={s.auction.status === 'COMPLETED' ? 'The auction is complete' : s.onDeck ? `Up next: ${s.onDeck.playerName}` : 'Waiting for the next player'}>
-              {s.onDeck ? `${ROLE_LABELS[s.onDeck.role]} · base ${money(s.onDeck.basePrice)}. Bidding opens shortly.` : s.auction.status === 'PAUSED' ? 'The auction is paused.' : 'Stay on this screen — the next player appears here automatically.'}
-            </EmptyState>
-          </Card>
+          <div className="app-card flex flex-1 flex-col items-center justify-center px-5 py-8 text-center" data-testid="waiting-card">
+            {s.onDeck ? (
+              <>
+                <Avatar name={s.onDeck.playerName} photoUrl={s.onDeck.photoUrl} role={s.onDeck.role} size={128} className="ring-4 ring-emerald-400/40 shadow-[0_0_50px_rgb(16_185_129/0.3)]" />
+                <div className="mt-5 text-xs font-bold uppercase tracking-[0.3em] text-gold-300">Up next</div>
+                <h2 className="display mt-1 max-w-full break-words text-3xl font-black uppercase leading-tight text-white">{s.onDeck.playerName}</h2>
+                <p className="mt-1 text-slate-300">
+                  {ROLE_LABELS[s.onDeck.role]} · base <span className="tabular font-bold text-gold-300">{money(s.onDeck.basePrice)}</span>
+                </p>
+                <p className="mt-4 text-sm text-slate-400">Bidding opens shortly. Stay on this screen.</p>
+              </>
+            ) : (
+              <>
+                <div className="text-xl font-bold text-white">{s.auction.status === 'COMPLETED' ? 'The auction is complete' : s.auction.status === 'PAUSED' ? 'The auction is paused' : 'Waiting for the next player'}</div>
+                <p className="mt-2 max-w-xs text-sm text-slate-400">
+                  {s.auction.status === 'COMPLETED' ? 'Thanks for bidding! Open More (☰) to see your squad and the results.' : 'Stay on this screen: the next player appears here automatically.'}
+                </p>
+              </>
+            )}
+          </div>
         )}
       </div>
     );
@@ -245,11 +273,16 @@ function BidTab({ s, live, remaining, celebrate }: { s: LiveSnapshot; live: Live
   const status = blocked ?? (leader ? `${leader.name} leads at ${money(lot.highestAmount)}` : `Opening bid · ${money(lot.basePrice)}`);
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col items-center pb-8 pt-2 text-center">
-      <PhotoTimer lot={lot} remaining={remaining} total={Math.max(s.rules.playerTimerSec, Math.ceil((lot.remainingMs ?? 0) / 1000))} />
-      <h1 className="display mt-5 max-w-full break-words text-3xl font-black uppercase leading-tight text-white sm:text-4xl">{lot.playerName}</h1>
+    <div className="flex flex-1 flex-col gap-3 text-center lg:mx-auto lg:w-full lg:max-w-md">
+      <section className="app-card flex flex-1 flex-col items-center justify-center px-4 pb-6 pt-5" aria-label="Current player">
+        <PhotoTimer lot={lot} remaining={remaining} total={Math.max(s.rules.playerTimerSec, Math.ceil((lot.remainingMs ?? 0) / 1000))} />
+        <h1 className="display mt-6 max-w-full break-words text-3xl font-black uppercase leading-tight text-white sm:text-4xl">{lot.playerName}</h1>
+        <p className="mt-1 text-sm text-slate-400">
+          {ROLE_LABELS[lot.role]} · base <span className="tabular font-semibold text-slate-200">{money(lot.basePrice)}</span>
+        </p>
+      </section>
 
-      <div className="mt-8 w-full px-1">
+      <section className="app-card px-4 pb-4 pt-4" aria-label="Your bid">
         <button
           type="button"
           className="btn-3d h-24 sm:h-28"
@@ -276,7 +309,7 @@ function BidTab({ s, live, remaining, celebrate }: { s: LiveSnapshot; live: Live
             </span>
           )}
         </button>
-        <p id="bid-status" className="mt-5 min-h-6 text-sm text-slate-300" aria-live="polite">
+        <p id="bid-status" className="mt-4 min-h-5 text-sm text-slate-300" aria-live="polite">
           {status}
         </p>
 
@@ -329,14 +362,14 @@ function BidTab({ s, live, remaining, celebrate }: { s: LiveSnapshot; live: Live
             </button>
           )
         )}
-      </div>
+      </section>
     </div>
   );
 }
 
 /** The player's photo inside the countdown ring: one picture, two answers (who and how long). */
 function PhotoTimer({ lot, remaining, total }: { lot: NonNullable<LiveSnapshot['lot']>; remaining: number | null; total: number }) {
-  const size = typeof window !== 'undefined' && window.innerWidth >= 640 ? 220 : 184;
+  const size = typeof window === 'undefined' ? 200 : Math.round(Math.max(132, Math.min(220, window.innerWidth * 0.52, window.innerHeight * 0.27)));
   const stroke = 9;
   const r = (size - stroke) / 2;
   const circumference = 2 * Math.PI * r;

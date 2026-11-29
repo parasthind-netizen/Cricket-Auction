@@ -162,6 +162,8 @@ export interface LiveSnapshot {
     pauseReason: string | null;
     musicPlaying: boolean;
     musicChangedAt: string | null;
+    /** Start countdown still to run (ms, at serverNow); null when none is running. */
+    countdownMs: number | null;
   };
   rules: {
     incrementMode: IncrementMode;

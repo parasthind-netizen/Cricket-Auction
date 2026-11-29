@@ -25,7 +25,8 @@ export const bidCommandSchema = z.object({
 const reason = z.string().trim().min(3, 'Please give a reason').max(500);
 
 export const adminCommandSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('AUCTION_START') }),
+  /** countdownSec: optional countdown shown on every live screen before the teams appear. */
+  z.object({ type: z.literal('AUCTION_START'), countdownSec: z.number().int().min(0).max(300).optional() }),
   z.object({ type: z.literal('AUCTION_PAUSE'), reason: z.string().trim().max(200).optional() }),
   z.object({ type: z.literal('AUCTION_RESUME') }),
   z.object({ type: z.literal('AUCTION_COMPLETE') }),

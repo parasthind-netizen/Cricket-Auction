@@ -340,9 +340,12 @@ async function handleAdmin(h: HandlerCtx, cmd: AdminCommand): Promise<HandlerRes
       const teams = await tx.team.count({ where: { auctionId: auction.id, archivedAt: null } });
       if (teams < 2) throw invalidState('At least two teams are required to start');
       const now = await dbNow(tx);
-      await tx.auction.update({ where: { id: auction.id }, data: { status: 'LIVE', startedAt: auction.startedAt ?? now } });
-      const version = await emitEvent(tx, auction.id, 'AUCTION_STATUS', { status: 'LIVE' }, actor.userId);
-      return { version, data: { status: 'LIVE' } };
+      // Optional start countdown: live screens count down to this moment (server time), then show the teams.
+      const countdownSec = cmd.countdownSec ?? 0;
+      const startCountdownUntil = countdownSec > 0 ? new Date(now.getTime() + countdownSec * 1000) : null;
+      await tx.auction.update({ where: { id: auction.id }, data: { status: 'LIVE', startedAt: auction.startedAt ?? now, startCountdownUntil } });
+      const version = await emitEvent(tx, auction.id, 'AUCTION_STATUS', { status: 'LIVE', countdownSec }, actor.userId);
+      return { version, data: { status: 'LIVE', countdownSec } };
     }
 
     case 'AUCTION_PAUSE': {

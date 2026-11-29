@@ -5,6 +5,7 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { processDueJobs } from '../../src/server/domain/jobs';
 import { buildSnapshot } from '../../src/server/domain/snapshot';
+import { activateAuction } from '../../src/server/services/auctions';
 import {
   bidNext,
   createTestCtx,
@@ -24,6 +25,27 @@ afterAll(() => ctx.close());
 beforeEach(() => resetDb(ctx));
 
 const WORKER = { requireApiHeartbeat: false };
+
+describe('start countdown', () => {
+  it('starts the event with an optional countdown that every snapshot carries', async () => {
+    const f = await seedAuction(ctx, { start: false });
+    await activateAuction(ctx, f.admin, f.auctionId);
+    const r = await run(ctx, f.admin, f.auctionId, { type: 'AUCTION_START', countdownSec: 10 });
+    expect(r.ok).toBe(true);
+    const snap = await buildSnapshot(ctx, f.auctionId, 'public');
+    expect(snap.auction.status).toBe('LIVE');
+    expect(snap.auction.countdownMs).toBeGreaterThan(9000);
+    expect(snap.auction.countdownMs).toBeLessThanOrEqual(10_000);
+    // Once the moment has passed, snapshots carry no countdown.
+    await ctx.db.auction.update({ where: { id: f.auctionId }, data: { startCountdownUntil: new Date(Date.now() - 1000) } });
+    expect((await buildSnapshot(ctx, f.auctionId, 'public')).auction.countdownMs).toBeNull();
+    // Starting without one (or with 0) shows none.
+    const g = await seedAuction(ctx, { start: false });
+    await activateAuction(ctx, g.admin, g.auctionId);
+    expect((await run(ctx, g.admin, g.auctionId, { type: 'AUCTION_START' })).ok).toBe(true);
+    expect((await buildSnapshot(ctx, g.auctionId, 'public')).auction.countdownMs).toBeNull();
+  });
+});
 
 describe('bid amounts (criterion 1)', () => {
   it('first bid equals base price and later bids add the fixed increment', async () => {
