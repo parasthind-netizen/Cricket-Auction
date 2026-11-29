@@ -5,7 +5,7 @@ import clsx from 'clsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
-import { Gavel, Loader2, LogOut, Menu } from 'lucide-react';
+import { Gavel, Loader2, LogOut, Menu, Trophy } from 'lucide-react';
 import { BID_BLOCK_MESSAGES, bidEligibility, checkBidAmount, quickBidAmounts, reservedFunds } from '@shared/rules';
 import type { LiveSnapshot } from '@shared/types';
 import { ROLE_LABELS } from '@shared/types';
@@ -58,11 +58,15 @@ function Shell({ children, right }: { children: React.ReactNode; right?: React.R
 }
 
 function CaptainHome() {
-  const q = useQuery({ queryKey: ['captain-auctions'], queryFn: () => api.get<CaptainAuction[]>('/api/captain/auctions') });
+  // Captains often sign in before the event is opened: keep checking, so the phone
+  // moves into the event by itself once it is ready or starts (no refresh needed).
+  const q = useQuery({ queryKey: ['captain-auctions'], queryFn: () => api.get<CaptainAuction[]>('/api/captain/auctions'), refetchInterval: 5000 });
   if (q.isLoading) return <Shell><LoadingBlock /></Shell>;
   const list = q.data ?? [];
   const active = list.filter((a) => ['READY', 'LIVE', 'PAUSED'].includes(a.status));
-  if (active.length === 1) return <Navigate to={`/captain/${active[0]!.auctionId}`} replace />;
+  const running = active.filter((a) => a.status === 'LIVE' || a.status === 'PAUSED');
+  const target = running.length === 1 ? running[0] : active.length === 1 ? active[0] : null;
+  if (target) return <Navigate to={`/captain/${target.auctionId}`} replace />;
   return (
     <Shell>
       <h1 className="mb-4 text-2xl font-extrabold text-white">My auctions</h1>
@@ -153,7 +157,7 @@ function CaptainLive() {
         </div>
       )}
       <div className="flex flex-1 flex-col">
-        <BidTab s={s} live={live} remaining={remaining} celebrate={celebrate} />
+        <BidTab s={s} live={live} remaining={remaining} celebrate={celebrate} onOpenMore={() => setMoreOpen(true)} />
       </div>
       <Modal open={moreOpen} onOpenChange={setMoreOpen} title={team?.name ?? 'Auction'} description="Your squad, every team's purse, and the results so far." wide>
         <Tabs
@@ -170,7 +174,7 @@ function CaptainLive() {
 
 type Live = ReturnType<typeof useLiveAuction<LiveSnapshot>>;
 
-function BidTab({ s, live, remaining, celebrate }: { s: LiveSnapshot; live: Live; remaining: number | null; celebrate: string | null }) {
+function BidTab({ s, live, remaining, celebrate, onOpenMore }: { s: LiveSnapshot; live: Live; remaining: number | null; celebrate: string | null; onOpenMore: () => void }) {
   const [inFlight, setInFlight] = useState(false);
   const startCountdown = useStartCountdown(s.auction.countdownMs, live.receivedAt, live.rtt);
   const money = moneyOf(s);
@@ -228,10 +232,14 @@ function BidTab({ s, live, remaining, celebrate }: { s: LiveSnapshot; live: Live
   };
 
   if (!lot) {
+    const status = s.auction.status;
+    const completed = status === 'COMPLETED';
+    const paused = status === 'PAUSED' || s.auction.recoveryRequired;
     return (
       // Fills the screen below the team strip; content centred (laptops: a centred column).
+      // Same order as the projector: countdown, reveal, complete, last result, up next, teams.
       <div className="flex flex-1 flex-col gap-3 lg:mx-auto lg:w-full lg:max-w-3xl">
-        {startCountdown !== null ? (
+        {startCountdown !== null && !completed ? (
           <div className="app-card flex flex-1 flex-col">
             <StartCountdown ms={startCountdown} compact />
           </div>
@@ -239,10 +247,28 @@ function BidTab({ s, live, remaining, celebrate }: { s: LiveSnapshot; live: Live
           <div className="flex min-h-[70vh] flex-1 flex-col">
             <RevealStage snapshot={s} celebrate={celebrate === `reveal:${s.reveal.step}`} />
           </div>
+        ) : completed ? (
+          // The event is over: say so, even though the last player's result is still in the snapshot.
+          <div className="app-card flex flex-1 flex-col items-center justify-center px-5 py-8 text-center" data-testid="complete-card">
+            <Trophy className="size-14 text-gold-300" aria-hidden />
+            <h2 className="display mt-4 text-3xl font-black uppercase text-white">Auction complete</h2>
+            <p className="mt-2 text-slate-300">{s.progress.sold} players sold. Thanks for bidding!</p>
+            {team && (
+              <p className="tabular mt-4 text-sm text-slate-300">
+                {team.name}: {team.squadCount} players, {money(team.spent)} spent
+              </p>
+            )}
+            <Button className="mt-5" onClick={onOpenMore}>
+              See my squad and the results
+            </Button>
+          </div>
         ) : s.lastResult ? (
           <div className="flex flex-1 flex-col justify-center">
             <ResultBanner result={s.lastResult} snapshot={s} celebrate={celebrate === s.lastResult.appearanceId} />
           </div>
+        ) : !s.onDeck && status === 'LIVE' && !paused ? (
+          // After the start countdown and between players: every team, like the projector.
+          <PhoneTeams s={s} myTeamId={live.myTeamId} />
         ) : (
           <div className="app-card flex flex-1 flex-col items-center justify-center px-5 py-8 text-center" data-testid="waiting-card">
             {s.onDeck ? (
@@ -257,9 +283,9 @@ function BidTab({ s, live, remaining, celebrate }: { s: LiveSnapshot; live: Live
               </>
             ) : (
               <>
-                <div className="text-xl font-bold text-white">{s.auction.status === 'COMPLETED' ? 'The auction is complete' : s.auction.status === 'PAUSED' ? 'The auction is paused' : 'Waiting for the next player'}</div>
+                <div className="text-xl font-bold text-white">{paused ? 'The auction is paused' : status === 'LIVE' ? 'Waiting for the next player' : 'The auction starts soon'}</div>
                 <p className="mt-2 max-w-xs text-sm text-slate-400">
-                  {s.auction.status === 'COMPLETED' ? 'Thanks for bidding! Open More (☰) to see your squad and the results.' : 'Stay on this screen: the next player appears here automatically.'}
+                  {paused ? 'Stay on this screen: bidding resumes here automatically.' : status === 'LIVE' ? 'Stay on this screen: the next player appears here automatically.' : 'Stay on this screen: the countdown and the first player appear here automatically.'}
                 </p>
               </>
             )}
@@ -364,6 +390,58 @@ function BidTab({ s, live, remaining, celebrate }: { s: LiveSnapshot; live: Live
         )}
       </section>
     </div>
+  );
+}
+
+/**
+ * "Meet the teams" on the captain phone (the projector shows the same moment):
+ * every team in a slim card with logo, captain, purse left and squad, the
+ * captain's own team highlighted. Six teams fit a 375×667 phone without scrolling.
+ */
+function PhoneTeams({ s, myTeamId }: { s: LiveSnapshot; myTeamId: string | null }) {
+  const money = moneyOf(s);
+  return (
+    <section className="app-card flex flex-1 flex-col px-4 py-5" aria-label="Meet the teams" data-testid="teams-showcase">
+      <div className="text-center">
+        <h2 className="display text-2xl font-black uppercase leading-none text-white">Meet the teams</h2>
+        <p className="mt-1.5 text-sm text-slate-400">Next player coming up. Stay on this screen.</p>
+      </div>
+      <ul className="mt-4 flex flex-1 flex-col justify-center gap-2">
+        {s.teams.map((t) => {
+          const mine = t.id === myTeamId;
+          return (
+            <li
+              key={t.id}
+              data-testid="team-card"
+              className={clsx('relative flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border py-2 pl-4 pr-3', mine ? 'border-emerald-400/50 bg-emerald-500/10' : 'border-white/[0.08] bg-white/[0.03]')}
+            >
+              <span className="absolute inset-y-0 left-0 w-1" style={{ background: t.primaryColor }} aria-hidden />
+              {t.logoUrl ? (
+                <img src={t.logoUrl} alt="" className="size-10 shrink-0 rounded-lg object-contain p-0.5" style={{ background: t.primaryColor }} />
+              ) : (
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg text-sm font-black" style={{ background: t.primaryColor, color: t.secondaryColor }} aria-hidden>
+                  {t.shortName}
+                </span>
+              )}
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-bold text-white">{t.name}</div>
+                {mine ? (
+                  <div className="truncate text-xs font-semibold text-emerald-300">Your team</div>
+                ) : (
+                  t.captainName && <div className="truncate text-xs text-slate-400">Captain · {t.captainName}</div>
+                )}
+              </div>
+              <div className="shrink-0 text-right">
+                <div className="tabular text-sm font-extrabold text-emerald-300">{t.remaining === null ? '—' : money(t.remaining)}</div>
+                <div className="tabular text-xs text-slate-400">
+                  {t.squadCount}/{t.maxSquadSize} players
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

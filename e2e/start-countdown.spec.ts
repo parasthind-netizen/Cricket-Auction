@@ -66,6 +66,22 @@ test('start countdown on every screen, then the teams, then the first player', a
   await loginCaptain(captain, captainEmail(4));
   await captain.goto(`/captain/${id}`);
   await expect(captain.getByTestId('team-strip')).toContainText('Thunder Hawks');
+  await expect(captain.getByTestId('waiting-card')).toContainText('The auction starts soon');
+  // Screens that have been open a while must never flash a number above the chosen countdown.
+  for (const p of [projector, captain]) {
+    await p.waitForTimeout(500);
+    await p.evaluate(() => {
+      const w = window as unknown as { maxCountdown: number };
+      w.maxCountdown = 0;
+      const tick = () => {
+        const n = Number(document.querySelector('[data-testid="start-countdown"]')?.getAttribute('aria-label')?.match(/\d+/)?.[0] ?? 0);
+        w.maxCountdown = Math.max(w.maxCountdown, n);
+        requestAnimationFrame(tick);
+      };
+      tick();
+    });
+  }
+  await projector.waitForTimeout(3000);
 
   // ---- Start with a 5-second countdown ----
   await admin.goto('/admin/live');
@@ -90,8 +106,23 @@ test('start countdown on every screen, then the teams, then the first player', a
   await projector.setViewportSize({ width: 1270, height: 705 });
   await expect.poll(() => cardsFit(projector)).toEqual([]);
   await projector.screenshot({ path: test.info().outputPath('projector-teams-1270x705.png') });
-  await expect(captain.getByTestId('waiting-card')).toContainText('Waiting for the next player');
-  await captain.screenshot({ path: test.info().outputPath('captain-waiting.png') });
+  for (const p of [projector, captain]) {
+    const max = await p.evaluate(() => (window as unknown as { maxCountdown: number }).maxCountdown);
+    expect(max, 'highest countdown number shown').toBeGreaterThanOrEqual(4);
+    expect(max, 'highest countdown number shown').toBeLessThanOrEqual(5);
+  }
+  // The captain phone shows the teams too, all on screen without scrolling.
+  await expect(captain.getByTestId('teams-showcase')).toBeVisible();
+  await expect(captain.getByTestId('team-card')).toHaveCount(6);
+  await expect(captain.getByTestId('team-card').filter({ hasText: 'Thunder Hawks' })).toContainText('Your team');
+  await captain.screenshot({ path: test.info().outputPath('captain-teams-390x844.png') });
+  for (const size of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) {
+    await captain.setViewportSize(size);
+    const last = await captain.getByTestId('team-card').last().boundingBox();
+    expect(last!.y + last!.height, `team cards fit ${size.width}×${size.height}`).toBeLessThanOrEqual(size.height);
+  }
+  await captain.screenshot({ path: test.info().outputPath('captain-teams-375x667.png') });
+  await captain.setViewportSize({ width: 390, height: 844 });
 
   // ---- First player on deck, then bidding ----
   await admin.getByRole('button', { name: /^Put .* on deck$/ }).click();

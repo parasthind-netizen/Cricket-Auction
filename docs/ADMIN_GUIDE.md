@@ -237,6 +237,8 @@ Go to **Reports**, choose a report and preview it. Then download **CSV** or **XL
 
 - A deliberately simple screen, the same on phones and laptops: the **player's photo** inside the countdown ring, the **player's name**, and one big **3D Bid button** showing the exact amount, for example **"Bid 250 pts"**. Under the button, one line says what is happening (e.g. "Oracle leads at ₹35,000"). When they lead, the button turns gold: **"You're leading"**.
 - A slim line at the top shows their team, purse left and squad size. **More** (☰) opens their squad, every team's purse and the results.
+- Between players their phone follows the projector: the start countdown, then **Meet the teams** (every team with its captain, purse left and squad, their own team highlighted) until a player is put on deck, then **Up next**. When the event ends it shows **Auction complete** with their squad size and spend, and the results reveal when you start it.
+- A captain who signs in before the event is opened waits on **My auctions**; their phone moves into the event by itself once it is ready (if they have one event) or once it starts.
 - With jump bids on (the default), **Bid a higher amount** opens quick amounts (e.g. **250 / 300 / 400 / 500**) and a box for any other amount; amounts must be in steps of the increment and within their budget. Turn jump bids off in Auctions → Bidding & budget rules if you want fixed steps only. When bidding is not possible the button is disabled, with the reason underneath:
 
 | Reason shown under the button | When |

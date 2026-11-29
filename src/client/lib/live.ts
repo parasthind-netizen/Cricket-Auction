@@ -207,7 +207,17 @@ export function useCountdown(lot: PublicLot | null | undefined, receivedAt: numb
   }, [live]);
   if (!lot || lot.remainingMs === null) return null;
   if (lot.status !== 'LIVE') return lot.remainingMs;
-  return Math.max(0, lot.remainingMs - (now - receivedAt) - rtt / 2);
+  return Math.max(0, lot.remainingMs - elapsedSince(now, receivedAt) - rtt / 2);
+}
+
+/**
+ * Time since the snapshot arrived. `now` only ticks while a timer runs, so when a
+ * new timer starts it still holds the moment the previous one stopped (or the
+ * page loaded); counting from that stale value would add the idle gap to the
+ * clock and flash a far too large number ("starts in 312") for the first frame.
+ */
+function elapsedSince(now: number, receivedAt: number) {
+  return Math.max(0, now - receivedAt);
 }
 
 export function useRosters(auctionId: string | null, rostersVersion: number | undefined, mode: LiveMode) {
@@ -234,7 +244,7 @@ export function useRosters(auctionId: string | null, rostersVersion: number | un
  */
 export function useStartCountdown(countdownMs: number | null | undefined, receivedAt: number, rtt: number): number | null {
   const [now, setNow] = useState(() => performance.now());
-  const left = countdownMs ? countdownMs - (now - receivedAt) - rtt / 2 : 0;
+  const left = countdownMs ? countdownMs - elapsedSince(now, receivedAt) - rtt / 2 : 0;
   const running = left > 0;
   useEffect(() => {
     if (!running) return;

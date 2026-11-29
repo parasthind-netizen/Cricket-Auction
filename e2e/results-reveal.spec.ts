@@ -90,7 +90,8 @@ test('results reveal steps through awards and team rankings on every live screen
   const captain = await newPage(browser, { viewport: { width: 390, height: 844 }, isMobile: true });
   await loginCaptain(captain, captainEmail(1));
   await captain.goto(`/captain/${id}`); // the captain was on this event's page when it ended
-  await expect(captain.getByTestId('result-banner')).toBeVisible(); // last player's result until the reveal starts
+  await expect(captain.getByTestId('complete-card')).toContainText('Auction complete'); // not the last player's result
+  await captain.screenshot({ path: test.info().outputPath('captain-complete.png') });
   const screens = [projector, phone, captain];
   await expect(projector.getByText('Auction complete')).toBeVisible();
 
@@ -146,7 +147,7 @@ test('results reveal steps through awards and team rankings on every live screen
   await admin.getByRole('button', { name: 'Back' }).click();
   await expect(projector.getByTestId('reveal-stage')).toHaveAttribute('data-kind', 'TEAM');
   await admin.getByRole('button', { name: 'Stop reveal' }).click();
-  for (const s of [projector, phone]) await expect(s.getByText('Auction complete')).toBeVisible();
+  for (const s of [projector, phone, captain]) await expect(s.getByText('Auction complete')).toBeVisible();
   await expect(projector.getByTestId('reveal-stage')).toHaveCount(0);
 });
 
