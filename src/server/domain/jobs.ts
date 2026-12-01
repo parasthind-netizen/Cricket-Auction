@@ -82,6 +82,9 @@ async function runSettle(ctx: Ctx, job: ClaimedJob, opts: RunOptions): Promise<J
     if (lot.deadlineAt.getTime() > now.getTime()) {
       return { status: 'RETRY', result: 'not yet due', runAt: lot.deadlineAt };
     }
+    // The event waits for the auctioneer: bids are already refused after the deadline, and
+    // the lot stays open until the admin sells it (to the leader or any team) or marks it unsold.
+    if (auction.holdAtTimerEnd) return { status: 'DONE', result: 'time up: waiting for the auctioneer' };
     if (opts.requireApiHeartbeat && !(await apiAliveAtDeadline(ctx, lot.deadlineAt))) {
       return { status: 'RETRY', result: 'waiting for API heartbeat', runAt: new Date(now.getTime() + 250) };
     }

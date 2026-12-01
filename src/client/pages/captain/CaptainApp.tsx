@@ -213,7 +213,20 @@ function BidTab({ s, live, remaining, celebrate, onOpenMore }: { s: LiveSnapshot
       : amountCheck.reason === 'INVALID_AMOUNT'
         ? `Use steps of ${money(s.rules.fixedIncrement)}`
         : `Minimum bid is ${money(elig.amount ?? 0)}`;
-  const blocked: string | null = live.conn !== 'live' ? BID_BLOCK_MESSAGES.OFFLINE : !live.synced ? BID_BLOCK_MESSAGES.SYNCING : inFlight ? BID_BLOCK_MESSAGES.IN_FLIGHT : elig.ok ? amountProblem : BID_BLOCK_MESSAGES[elig.reason];
+  // Timer over and the event waits for the auctioneer: bidding stays closed until they decide.
+  const held = lot?.status === 'LIVE' && s.rules.holdAtTimerEnd && remaining !== null && remaining <= 0;
+  const blocked: string | null =
+    live.conn !== 'live'
+      ? BID_BLOCK_MESSAGES.OFFLINE
+      : !live.synced
+        ? BID_BLOCK_MESSAGES.SYNCING
+        : inFlight
+          ? BID_BLOCK_MESSAGES.IN_FLIGHT
+          : elig.ok
+            ? amountProblem
+            : held
+              ? 'Bidding closed. The auctioneer decides.'
+              : BID_BLOCK_MESSAGES[elig.reason];
   const amount = chosen ?? elig.amount ?? lot?.nextBidAmount ?? null;
 
   const bid = async () => {
@@ -301,7 +314,7 @@ function BidTab({ s, live, remaining, celebrate, onOpenMore }: { s: LiveSnapshot
   return (
     <div className="flex flex-1 flex-col gap-3 text-center lg:mx-auto lg:w-full lg:max-w-md">
       <section className="app-card flex flex-1 flex-col items-center justify-center px-4 pb-6 pt-5" aria-label="Current player">
-        <PhotoTimer lot={lot} remaining={remaining} total={Math.max(s.rules.playerTimerSec, Math.ceil((lot.remainingMs ?? 0) / 1000))} />
+        <PhotoTimer lot={lot} remaining={remaining} held={held} total={Math.max(s.rules.playerTimerSec, Math.ceil((lot.remainingMs ?? 0) / 1000))} />
         <h1 className="display mt-6 max-w-full break-words text-3xl font-black uppercase leading-tight text-white sm:text-4xl">{lot.playerName}</h1>
         <p className="mt-1 text-sm text-slate-400">
           {ROLE_LABELS[lot.role]} · base <span className="tabular font-semibold text-slate-200">{money(lot.basePrice)}</span>
@@ -446,7 +459,7 @@ function PhoneTeams({ s, myTeamId }: { s: LiveSnapshot; myTeamId: string | null 
 }
 
 /** The player's photo inside the countdown ring: one picture, two answers (who and how long). */
-function PhotoTimer({ lot, remaining, total }: { lot: NonNullable<LiveSnapshot['lot']>; remaining: number | null; total: number }) {
+function PhotoTimer({ lot, remaining, held, total }: { lot: NonNullable<LiveSnapshot['lot']>; remaining: number | null; held: boolean; total: number }) {
   const size = typeof window === 'undefined' ? 200 : Math.round(Math.max(132, Math.min(220, window.innerWidth * 0.52, window.innerHeight * 0.27)));
   const stroke = 9;
   const r = (size - stroke) / 2;
@@ -477,7 +490,7 @@ function PhotoTimer({ lot, remaining, total }: { lot: NonNullable<LiveSnapshot['
         <Avatar name={lot.playerName} photoUrl={lot.photoUrl} role={lot.role} size={size - inset * 2} />
       </div>
       <span className="tabular absolute -bottom-3 left-1/2 -translate-x-1/2 rounded-full px-3 py-0.5 text-sm font-black shadow-lg" style={{ background: color, color: '#04121f' }}>
-        {paused ? 'Paused' : secs !== null ? `${secs}s` : '—'}
+        {paused ? 'Paused' : held ? 'Closed' : secs !== null ? `${secs}s` : '—'}
       </span>
     </div>
   );

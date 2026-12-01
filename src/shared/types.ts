@@ -7,6 +7,7 @@ export type AppearanceStatus = 'QUEUED' | 'LIVE' | 'PAUSED' | 'SOLD' | 'UNSOLD' 
 export type EnrollmentStatus = 'PENDING' | 'ACTIVE' | 'SOLD' | 'UNSOLD' | 'UNAVAILABLE' | 'WITHDRAWN';
 export type PlayerRole = 'BATSMAN' | 'BOWLER' | 'ALL_ROUNDER' | 'WICKETKEEPER';
 export type Availability = 'AVAILABLE' | 'UNAVAILABLE' | 'WITHDRAWN';
+export type Gender = 'FEMALE' | 'MALE';
 export type CurrencyMode = 'POINTS' | 'INR';
 export type AudioSlot = 'INTRO_MUSIC' | 'PLAYER_INTRO' | 'BID' | 'SOLD' | 'UNSOLD' | 'TICK' | 'CLICK';
 
@@ -179,6 +180,8 @@ export interface LiveSnapshot {
     reserveForMinSquad: boolean;
     reservePerSlot: number;
     advanceMode: 'MANUAL' | 'AUTO';
+    /** When the timer runs out, bidding closes and the lot waits for the auctioneer (no automatic sale or unsold). */
+    holdAtTimerEnd: boolean;
   };
   lot: PublicLot | null;
   onDeck: { appearanceId: string; playerName: string; role: PlayerRole; photoUrl: string | null; basePrice: number } | null;
@@ -273,6 +276,8 @@ export interface QueueItem {
   queuePosition: number;
   status: AppearanceStatus;
   photoUrl: string | null;
+  /** Female player (admin queue only): shown with a badge when female players go first. */
+  female: boolean;
 }
 
 export interface AdminLotBid extends LotBid {
@@ -292,6 +297,8 @@ export interface ConnectionInfo {
 export interface AdminSnapshot extends LiveSnapshot {
   audience: 'admin';
   queue: QueueItem[];
+  /** Event setting: female players always first in the queue. */
+  femaleFirst: boolean;
   lotBids: AdminLotBid[];
   connections: ConnectionInfo;
   recoveryAt: string | null;

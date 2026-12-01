@@ -334,6 +334,8 @@ function EventDetailsForm({ auction, onSaved }: { auction: AuctionDetail; onSave
     inrPerPoint: auction.inrPerPoint,
     resultDisplaySec: auction.resultDisplaySec,
     advanceMode: auction.advanceMode,
+    holdAtTimerEnd: auction.holdAtTimerEnd,
+    femaleFirst: auction.femaleFirst,
   }));
   const [busy, setBusy] = useState(false);
   const archived = auction.status === 'ARCHIVED';
@@ -389,6 +391,22 @@ function EventDetailsForm({ auction, onSaved }: { auction: AuctionDetail; onSave
             <option value="AUTO">Automatic after result display</option>
           </Select>
         </Field>
+        <Toggle
+          checked={f.holdAtTimerEnd}
+          onChange={(v) => set('holdAtTimerEnd', v)}
+          label="Wait for me when the timer runs out"
+          description={
+            f.holdAtTimerEnd
+              ? 'Bidding closes and the player stays on screen until you decide in Live Control: sell to the highest bidder, Mark sold to any team at your price, or Mark unsold. +10s reopens bidding.'
+              : 'The highest bidder buys the player automatically; with no bids the player goes unsold.'
+          }
+        />
+        <Toggle
+          checked={f.femaleFirst}
+          onChange={(v) => set('femaleFirst', v)}
+          label="Female players first"
+          description="Players marked Female (Players page) always come first in the queue, also after Shuffle and when players are added. Each group keeps its own order."
+        />
         <div className="md:col-span-2">
           <CompanyLogoUpload auctionId={auction.id} hasLogo={!!auction.companyLogoId} onSaved={onSaved} />
         </div>

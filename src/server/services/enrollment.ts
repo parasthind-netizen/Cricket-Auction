@@ -9,7 +9,7 @@ import { invalidState, notFound } from '../errors';
 import type { Auction, Player } from '../generated/prisma/client';
 import { writeAudit } from '../domain/audit';
 import type { Actor, Ctx } from '../domain/context';
-import { basePriceFor, queueAppearance } from '../domain/lots';
+import { applyFemaleFirst, basePriceFor, queueAppearance } from '../domain/lots';
 import { emitEvent, withAuctionTx } from '../domain/tx';
 
 const CLOSED = ['COMPLETED', 'ARCHIVED'];
@@ -102,6 +102,18 @@ export async function syncAvailability(ctx: Ctx, actor: Actor, player: Player) {
       }
       await writeAudit(tx, actor, { action: 'enrollment.availability', auctionId: e.auctionId, entityType: 'Enrollment', entityId: e.id, after: { availability: player.availability } });
       await emitEvent(tx, e.auctionId, 'QUEUE_CHANGED', { enrollmentId: e.id }, actor.userId);
+    });
+  }
+}
+
+/** Players' genders changed: re-apply "female players first" in every event where they are queued. */
+export async function reapplyFemaleFirst(ctx: Ctx, actor: Actor, playerIds: string[]) {
+  if (!playerIds.length) return;
+  const rows = await ctx.db.appearance.findMany({ where: { playerId: { in: playerIds }, status: 'QUEUED' }, select: { auctionId: true }, distinct: ['auctionId'] });
+  for (const { auctionId } of rows) {
+    await withAuctionTx(ctx, auctionId, async (tx) => {
+      const auction = await tx.auction.findUniqueOrThrow({ where: { id: auctionId } });
+      if (await applyFemaleFirst(tx, auction)) await emitEvent(tx, auctionId, 'QUEUE_CHANGED', { femaleFirst: true }, actor.userId);
     });
   }
 }

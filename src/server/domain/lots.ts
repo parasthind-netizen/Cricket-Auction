@@ -35,7 +35,14 @@ export async function currentRoundId(tx: Tx, auction: Pick<Auction, 'id' | 'curr
   return round.id;
 }
 
-/** Create a QUEUED appearance for an enrollment at the end of the queue. */
+/** Queued players who are not marked female (Prisma's `not` alone would skip a missing gender). */
+const NOT_FEMALE = { OR: [{ gender: null }, { gender: { not: 'FEMALE' as const } }] };
+
+/**
+ * Create a QUEUED appearance for an enrollment at the end of the queue. When the
+ * event puts female players first, a female player goes to the end of the female
+ * group instead (everyone after her moves down one place).
+ */
 export async function queueAppearance(
   tx: Tx,
   auction: Auction,
@@ -44,7 +51,21 @@ export async function queueAppearance(
   opts: { roundId?: string; basePrice?: number; position?: number } = {},
 ) {
   const roundId = opts.roundId ?? (await currentRoundId(tx, auction));
-  const position = opts.position ?? (await nextQueuePosition(tx, auction.id));
+  let position = opts.position ?? (await nextQueuePosition(tx, auction.id));
+  if (opts.position === undefined && auction.femaleFirst && player.gender === 'FEMALE') {
+    const firstOther = await tx.appearance.findFirst({
+      where: { auctionId: auction.id, status: 'QUEUED', enrollment: { player: NOT_FEMALE } },
+      orderBy: [{ queuePosition: 'asc' }, { createdAt: 'asc' }],
+      select: { queuePosition: true },
+    });
+    if (firstOther) {
+      position = firstOther.queuePosition;
+      await tx.appearance.updateMany({
+        where: { auctionId: auction.id, status: 'QUEUED', queuePosition: { gte: position } },
+        data: { queuePosition: { increment: 1 } },
+      });
+    }
+  }
   return tx.appearance.create({
     data: {
       auctionId: auction.id,
@@ -57,6 +78,41 @@ export async function queueAppearance(
       ...playerSnapshot(player),
     },
   });
+}
+
+/** Female players first, each group keeping its order. */
+export function femaleFirstOrder<T extends { female: boolean }>(items: T[]): T[] {
+  return [...items.filter((i) => i.female), ...items.filter((i) => !i.female)];
+}
+
+/** The queue in order, with each player's gender. */
+export async function queuedWithGender(tx: Tx, auctionId: string) {
+  const rows = await tx.appearance.findMany({
+    where: { auctionId, status: 'QUEUED' },
+    orderBy: [{ queuePosition: 'asc' }, { createdAt: 'asc' }],
+    select: { id: true, enrollment: { select: { player: { select: { gender: true } } } } },
+  });
+  return rows.map((r) => ({ id: r.id, female: r.enrollment.player.gender === 'FEMALE' }));
+}
+
+/** Write a new queue order (positions after every earlier appearance, like a manual reorder). */
+export async function writeQueueOrder(tx: Tx, auctionId: string, ids: string[]) {
+  const base = await nextQueuePosition(tx, auctionId);
+  for (let i = 0; i < ids.length; i++) await tx.appearance.update({ where: { id: ids[i] }, data: { queuePosition: base + i } });
+}
+
+/**
+ * When the event puts female players first, move them to the top of the queue,
+ * keeping each group's order. Returns true when the order changed. The caller
+ * holds the auction lock and emits the event.
+ */
+export async function applyFemaleFirst(tx: Tx, auction: Pick<Auction, 'id' | 'femaleFirst'>): Promise<boolean> {
+  if (!auction.femaleFirst) return false;
+  const queue = await queuedWithGender(tx, auction.id);
+  const ordered = femaleFirstOrder(queue);
+  if (ordered.every((q, i) => q.id === queue[i]!.id)) return false;
+  await writeQueueOrder(tx, auction.id, ordered.map((q) => q.id));
+  return true;
 }
 
 export type SettleReason = 'TIMER' | 'MANUAL' | 'MANUAL_UNSOLD';

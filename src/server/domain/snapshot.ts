@@ -180,6 +180,7 @@ export async function buildSnapshot(ctx: Ctx, auctionId: string, audience: Audie
           playerTimerSec: auction.playerTimerSec,
           ...squadRules,
           advanceMode: auction.advanceMode,
+          holdAtTimerEnd: auction.holdAtTimerEnd,
         },
         lot: lot
           ? {
@@ -231,13 +232,14 @@ export async function buildSnapshot(ctx: Ctx, auctionId: string, audience: Audie
       const queueRows = await tx.appearance.findMany({
         where: { auctionId, status: 'QUEUED' },
         orderBy: [{ queuePosition: 'asc' }, { createdAt: 'asc' }],
-        include: { round: { select: { number: true } }, enrollment: { include: { player: { select: { employeeId: true } } } } },
+        include: { round: { select: { number: true } }, enrollment: { include: { player: { select: { employeeId: true, gender: true } } } } },
       });
       const teamName = new Map(teams.map((t) => [t.id, t.name]));
       const sales = await tx.sale.findMany({ where: { auctionId }, orderBy: { createdAt: 'desc' }, take: 200 });
       const admin: AdminSnapshot = {
         ...base,
         audience: 'admin',
+        femaleFirst: auction.femaleFirst,
         queue: queueRows.map((q) => ({
           appearanceId: q.id,
           playerId: q.playerId,
@@ -250,6 +252,7 @@ export async function buildSnapshot(ctx: Ctx, auctionId: string, audience: Audie
           queuePosition: q.queuePosition,
           status: q.status,
           photoUrl: mediaUrl(q.photoId),
+          female: q.enrollment.player.gender === 'FEMALE',
         })),
         lotBids: bids.map((b) => ({
           id: b.id,

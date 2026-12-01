@@ -15,7 +15,18 @@ import { AppError, forbidden, invalidState, notFound, validation } from '../erro
 import type { Auction } from '../generated/prisma/client';
 import { writeAudit } from './audit';
 import type { Actor, Ctx } from './context';
-import { freezeLot, nextQueuePosition, playerSnapshot, queueAppearance, settleLot, unfreezeLot } from './lots';
+import {
+  applyFemaleFirst,
+  femaleFirstOrder,
+  freezeLot,
+  nextQueuePosition,
+  playerSnapshot,
+  queueAppearance,
+  queuedWithGender,
+  settleLot,
+  unfreezeLot,
+  writeQueueOrder,
+} from './lots';
 import { buildRevealSlides } from './reveal';
 import { bidRulesOf, squadRulesOf, teamFundsOf } from './rules-of';
 import { dbNow, emitEvent, lockAppearanceRow, lockTeamRows, scheduleJob, settleJobKey, withAuctionTx } from './tx';
@@ -101,6 +112,12 @@ async function placeBid(
   teamId: string,
   cmd: { appearanceId: string; amount: number; expectedLotVersion: number },
   source: 'CAPTAIN' | 'ADMIN',
+  /**
+   * finalSale: the auctioneer's "Mark sold" price, recorded just before the sale.
+   * When the event waits for the auctioneer at timer end, it is allowed after the
+   * deadline (bidding is closed, the auctioneer decides) and never extends the timer.
+   */
+  opts: { finalSale?: boolean } = {},
 ): Promise<HandlerResult> {
   const { tx, actor, auction } = h;
   if (auction.recoveryRequired) rejectBid('RECOVERY');
@@ -118,7 +135,8 @@ async function placeBid(
 
   // Deadline decision uses database time evaluated after all locks are held.
   const now = await dbNow(tx);
-  if (lot.deadlineAt.getTime() <= now.getTime()) rejectBid('EXPIRED');
+  const decidingAfterTimer = !!opts.finalSale && auction.holdAtTimerEnd;
+  if (lot.deadlineAt.getTime() <= now.getTime() && !decidingAfterTimer) rejectBid('EXPIRED');
 
   const player = await tx.player.findUnique({ where: { id: lot.playerId }, select: { availability: true } });
   const enrollment = await tx.enrollment.findUnique({ where: { id: lot.enrollmentId }, select: { status: true } });
@@ -168,7 +186,7 @@ async function placeBid(
   });
 
   const newDeadline = antiSnipeDeadline(now.getTime(), lot.deadlineAt.getTime(), {
-    enabled: auction.antiSnipeEnabled,
+    enabled: auction.antiSnipeEnabled && !opts.finalSale,
     windowSec: auction.antiSnipeWindowSec,
     resetSec: auction.antiSnipeResetSec,
   });
@@ -357,7 +375,9 @@ async function handleAdmin(h: HandlerCtx, cmd: AdminCommand): Promise<HandlerRes
     case 'AUCTION_RESUME': {
       requireStatus(auction, ['PAUSED'], 'resume');
       const now = await dbNow(tx);
-      const minMs = auction.recoveryRequired ? ctx.config.recoveryMinResumeSec * 1000 : 1000;
+      // After a recovery pause captains always get a fair window back. A normal pause of a lot
+      // that was already waiting for the auctioneer (timer over) resumes still closed.
+      const minMs = auction.recoveryRequired ? ctx.config.recoveryMinResumeSec * 1000 : auction.holdAtTimerEnd ? 0 : 1000;
       let deadline: { deadlineAt: Date; remainingMs: number } | null = null;
       if (auction.activeAppearanceId) deadline = await unfreezeLot(tx, auction.id, auction.activeAppearanceId, now, minMs);
       await tx.auction.update({
@@ -507,7 +527,7 @@ async function handleAdmin(h: HandlerCtx, cmd: AdminCommand): Promise<HandlerRes
         });
       }
       const alreadyLeading = lot.leadingTeamId === team.id && lot.highestAmount === cmd.amount;
-      if (!alreadyLeading) await placeBid(h, team.id, { appearanceId: lot.id, amount: cmd.amount, expectedLotVersion: lot.version }, 'ADMIN');
+      if (!alreadyLeading) await placeBid(h, team.id, { appearanceId: lot.id, amount: cmd.amount, expectedLotVersion: lot.version }, 'ADMIN', { finalSale: true });
       const outcome = await settleLot(tx, auction, lot.id, 'MANUAL', actor);
       if (outcome.outcome !== 'SOLD') throw invalidState('The player could not be sold');
       await writeAudit(tx, actor, {
@@ -577,26 +597,22 @@ async function handleAdmin(h: HandlerCtx, cmd: AdminCommand): Promise<HandlerRes
       if (cmd.appearanceIds.length !== ids.size || cmd.appearanceIds.some((id) => !ids.has(id)) || new Set(cmd.appearanceIds).size !== ids.size) {
         throw new AppError('STALE', 'The queue changed — refresh and try again', { reason: 'QUEUE_MISMATCH' });
       }
-      const base = await nextQueuePosition(tx, auction.id);
-      for (let i = 0; i < cmd.appearanceIds.length; i++) {
-        await tx.appearance.update({ where: { id: cmd.appearanceIds[i] }, data: { queuePosition: base + i } });
-      }
+      await writeQueueOrder(tx, auction.id, cmd.appearanceIds);
+      await applyFemaleFirst(tx, auction); // female players stay on top when the event says so
       const version = await emitEvent(tx, auction.id, 'QUEUE_CHANGED', { count: cmd.appearanceIds.length }, actor.userId);
       return { version, data: { count: cmd.appearanceIds.length } };
     }
 
     case 'QUEUE_SHUFFLE': {
       requireStatus(auction, ['DRAFT', 'READY', 'LIVE', 'PAUSED'], 'shuffle the queue');
-      const queued = await tx.appearance.findMany({ where: { auctionId: auction.id, status: 'QUEUED' }, select: { id: true } });
-      const ids = queued.map((q) => q.id);
-      for (let i = ids.length - 1; i > 0; i--) {
+      const queued = await queuedWithGender(tx, auction.id);
+      for (let i = queued.length - 1; i > 0; i--) {
         const j = crypto.randomInt(i + 1);
-        [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+        [queued[i], queued[j]] = [queued[j]!, queued[i]!];
       }
-      const base = await nextQueuePosition(tx, auction.id);
-      for (let i = 0; i < ids.length; i++) {
-        await tx.appearance.update({ where: { id: ids[i] }, data: { queuePosition: base + i } });
-      }
+      // With female players first, each group is shuffled on its own and the female group stays on top.
+      const ids = (auction.femaleFirst ? femaleFirstOrder(queued) : queued).map((q) => q.id);
+      await writeQueueOrder(tx, auction.id, ids);
       const version = await emitEvent(tx, auction.id, 'QUEUE_CHANGED', { count: ids.length, shuffled: true }, actor.userId);
       return { version, data: { count: ids.length } };
     }
@@ -630,6 +646,7 @@ async function handleAdmin(h: HandlerCtx, cmd: AdminCommand): Promise<HandlerRes
         await queueAppearance(tx, fresh, e, e.player, { roundId: round.id, basePrice, position: position++ });
         await tx.enrollment.update({ where: { id: e.id }, data: { status: 'PENDING' } });
       }
+      await applyFemaleFirst(tx, fresh);
       await writeAudit(tx, actor, {
         action: 'round.create',
         auctionId: auction.id,

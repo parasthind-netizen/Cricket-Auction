@@ -7,7 +7,7 @@ import type { Player } from '../generated/prisma/client';
 import { writeAudit } from '../domain/audit';
 import type { Actor, Ctx } from '../domain/context';
 import { withAuctionTx, emitEvent } from '../domain/tx';
-import { assertNotActiveLot, enrollPlayers, syncAvailability } from './enrollment';
+import { assertNotActiveLot, enrollPlayers, reapplyFemaleFirst, syncAvailability } from './enrollment';
 import { parseTable, type Sheet } from './spreadsheet';
 import { getStorage } from '../storage/storage';
 
@@ -62,6 +62,8 @@ function cleanInput(data: PlayerInput) {
     bowlingStyle: data.bowlingStyle || null,
     profile: data.profile || null,
     availability: data.availability,
+    // Left out when not given, so an import without a gender never clears one set by hand.
+    ...(data.gender !== undefined ? { gender: data.gender } : {}),
     defaultBasePrice: data.defaultBasePrice ?? null,
     category: data.category || null,
     privateNotes: data.privateNotes || null,
@@ -98,6 +100,7 @@ export async function updatePlayer(ctx: Ctx, actor: Actor, playerId: string, inp
       after: data,
     });
     if (parsed.availability && parsed.availability !== before.availability) await syncAvailability(ctx, actor, player);
+    if (parsed.gender !== undefined && parsed.gender !== before.gender) await reapplyFemaleFirst(ctx, actor, [playerId]);
     return player;
   } catch (err) {
     if (isUniqueViolation(err)) throw validation('That employee ID is already used by another player');
@@ -141,6 +144,7 @@ export const PLAYER_COLUMNS: Sheet['columns'] = [
   { key: 'department', header: 'department', width: 18 },
   { key: 'email', header: 'email', width: 28 },
   { key: 'role', header: 'role', width: 14 },
+  { key: 'gender', header: 'gender', width: 10 },
   { key: 'batting_style', header: 'batting_style', width: 18 },
   { key: 'bowling_style', header: 'bowling_style', width: 20 },
   { key: 'profile', header: 'profile', width: 40 },
@@ -150,8 +154,8 @@ export const PLAYER_COLUMNS: Sheet['columns'] = [
 ];
 
 export const TEMPLATE_EXAMPLE_ROWS = [
-  { employee_id: 'TS-1001', full_name: 'Example Batter', department: 'Engineering', email: 'example.batter@yourcompany.example', role: 'Batsman', batting_style: 'Right-hand bat', bowling_style: '', profile: 'Opening batter, weekend league captain', availability: 'Available', default_base_price: '', category: 'A' },
-  { employee_id: 'TS-1002', full_name: 'Example Bowler', department: 'Finance', email: '', role: 'Bowler', batting_style: 'Left-hand bat', bowling_style: 'Right-arm medium', profile: '', availability: 'Available', default_base_price: '150', category: 'B' },
+  { employee_id: 'TS-1001', full_name: 'Example Batter', department: 'Engineering', email: 'example.batter@yourcompany.example', role: 'Batsman', gender: 'Female', batting_style: 'Right-hand bat', bowling_style: '', profile: 'Opening batter, weekend league captain', availability: 'Available', default_base_price: '', category: 'A' },
+  { employee_id: 'TS-1002', full_name: 'Example Bowler', department: 'Finance', email: '', role: 'Bowler', gender: 'Male', batting_style: 'Left-hand bat', bowling_style: 'Right-arm medium', profile: '', availability: 'Available', default_base_price: '150', category: 'B' },
 ];
 
 const ROLE_ALIASES: Record<string, PlayerRole> = {
@@ -172,6 +176,15 @@ function parseAvailability(v: string) {
   if (k === 'unavailable' || k === 'no') return 'UNAVAILABLE';
   if (k === 'withdrawn') return 'WITHDRAWN';
   return undefined;
+}
+
+/** Blank = not given (keeps what is set); null = not recognised. */
+function parseGender(v: string): 'FEMALE' | 'MALE' | undefined | null {
+  const k = v.trim().toLowerCase();
+  if (!k) return undefined;
+  if (['female', 'f', 'woman', 'women', 'girl'].includes(k)) return 'FEMALE';
+  if (['male', 'm', 'man', 'men', 'boy'].includes(k)) return 'MALE';
+  return null;
 }
 
 export interface ImportRow {
@@ -206,10 +219,12 @@ export async function previewImport(ctx: Ctx, actor: Actor, buffer: Buffer, file
     const availability = parseAvailability(r.availability ?? '');
     if (!role) errors.push({ row, field: 'role', message: `Unknown role "${r.role ?? ''}" (use ${Object.values(ROLE_LABELS).join(', ')})` });
     if (!availability) errors.push({ row, field: 'availability', message: `Unknown availability "${r.availability}"` });
+    const gender = parseGender(r.gender ?? '');
+    if (gender === null) errors.push({ row, field: 'gender', message: `Unknown gender "${r.gender}" (use Female or Male, or leave it blank)` });
     const priceRaw = (r.default_base_price ?? '').replace(/[,\s]/g, '');
     const price = priceRaw === '' ? null : Number(priceRaw);
     if (price !== null && (!Number.isInteger(price) || price <= 0)) errors.push({ row, field: 'default_base_price', message: 'Base price must be a positive whole number' });
-    if (!role || !availability || (price !== null && (!Number.isInteger(price) || price <= 0))) return;
+    if (!role || !availability || gender === null || (price !== null && (!Number.isInteger(price) || price <= 0))) return;
     const parsed = playerInputSchema.safeParse({
       employeeId: r.employee_id ?? '',
       fullName: r.full_name ?? '',
@@ -220,6 +235,7 @@ export async function previewImport(ctx: Ctx, actor: Actor, buffer: Buffer, file
       bowlingStyle: r.bowling_style || null,
       profile: r.profile || null,
       availability,
+      gender,
       defaultBasePrice: price,
       category: r.category || null,
     });
@@ -304,6 +320,8 @@ export async function commitImport(ctx: Ctx, actor: Actor, batchId: string, opts
   );
   let enrolled = null;
   if (opts.enrollAuctionId) enrolled = await enrollPlayers(ctx, actor, opts.enrollAuctionId, ids);
+  // Genders set or changed by the import: female players move to the top of queues that put them first.
+  if (opts.updateExisting) await reapplyFemaleFirst(ctx, actor, rows.filter((r) => r.action === 'update').map((r) => r.existingId!));
   return { imported: rows.length, enrolled };
 }
 
@@ -322,6 +340,7 @@ export async function playersSheet(ctx: Ctx, includeArchived = false): Promise<S
       department: p.department,
       email: p.email,
       role: ROLE_LABELS[p.role],
+      gender: p.gender === 'FEMALE' ? 'Female' : p.gender === 'MALE' ? 'Male' : '',
       batting_style: p.battingStyle,
       bowling_style: p.bowlingStyle,
       profile: p.profile,

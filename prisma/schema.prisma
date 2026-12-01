@@ -66,6 +66,11 @@ enum Availability {
   WITHDRAWN
 }
 
+enum Gender {
+  FEMALE
+  MALE
+}
+
 enum LedgerType {
   ALLOCATION
   ADJUSTMENT
@@ -249,6 +254,8 @@ model Player {
   bowlingStyle     String?
   profile          String?
   availability     Availability @default(AVAILABLE)
+  /// Optional; used to put female players first in an event's queue.
+  gender           Gender?
   defaultBasePrice Int?
   category         String?
   photoId          String?
@@ -294,6 +301,11 @@ model Auction {
   antiSnipeResetSec  Int           @default(10)
   resultDisplaySec   Int           @default(8)
   advanceMode        AdvanceMode   @default(MANUAL)
+  /// When a player's timer runs out, bidding closes and the lot waits for the auctioneer
+  /// (sell to the highest bidder, sell to any team at a price, or unsold). Off = settle automatically.
+  holdAtTimerEnd     Boolean       @default(true)
+  /// Female players always come first in the queue (each group keeps its own order).
+  femaleFirst        Boolean       @default(true)
   minSquadSize       Int           @default(6)
   maxSquadSize       Int           @default(10)
   captainInSquad     Boolean       @default(true)

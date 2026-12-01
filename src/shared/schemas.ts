@@ -130,6 +130,10 @@ export const cosmeticSettingsSchema = z.object({
   inrPerPoint: z.number().int().min(1).max(10_000_000),
   resultDisplaySec: z.number().int().min(0).max(120),
   advanceMode: z.enum(['MANUAL', 'AUTO']),
+  /** Timer runs out: bidding closes and the lot waits for the auctioneer's decision (off: settle automatically). */
+  holdAtTimerEnd: z.boolean(),
+  /** Female players always come first in the queue. */
+  femaleFirst: z.boolean(),
 });
 
 /** Financial / rule settings: only while not LIVE (DRAFT, READY or PAUSED), validated server-side. */
@@ -193,6 +197,8 @@ export const playerInputSchema = z.object({
   bowlingStyle: z.string().trim().max(60).nullable().optional(),
   profile: z.string().trim().max(600).nullable().optional(),
   availability: z.enum(['AVAILABLE', 'UNAVAILABLE', 'WITHDRAWN']).default('AVAILABLE'),
+  /** Optional; female players can be put first in an event's queue. */
+  gender: z.enum(['FEMALE', 'MALE']).nullable().optional(),
   defaultBasePrice: positivePoints.nullable().optional(),
   category: z.string().trim().max(40).nullable().optional(),
   privateNotes: z.string().trim().max(1000).nullable().optional(),

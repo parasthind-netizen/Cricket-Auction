@@ -34,17 +34,34 @@ The reason is shown under the bid button.
 
 - Default **30 seconds** per player.
 - **Anti-sniping (on by default):** a valid bid with **5 seconds or less** remaining resets the remaining time to **10 seconds**. It never shortens the clock.
-- **Pause** freezes the clock; **resume** continues with the time that was left (at least 1 second).
+- **Pause** freezes the clock; **resume** continues with the time that was left (at least 1 second when the timer decides; when the event waits for the auctioneer, a lot whose time had run out stays closed).
 - The admin can **add time** (+10 s / +30 s) while live or paused.
 - After an unexpected server restart the auction is put into a **recovery pause**. Nothing is sold during the interruption; on resume the lot gets at least 10 seconds.
 
 ## Settlement
 
+**Timer end waits for the auctioneer** (event setting, **on** by default). When the timer runs out, bidding closes: captains can no longer bid, and the player stays on screen ("Bidding closed. The auctioneer decides.") until the admin chooses one of these:
+
+- **Sell to highest bidder**: SOLD to the leading team for its bid.
+- **Mark sold**: SOLD to any team at a price the admin enters. The usual checks apply (at least the next bid amount, on the increment steps, within the team's budget and squad).
+- **Mark unsold**.
+- **+10 s / +30 s**: reopens bidding.
+
+Nothing is sold or marked unsold automatically. Pausing and resuming a lot whose timer has run out keeps bidding closed.
+
+With the setting **off**, the timer decides:
+
 | Situation | Result |
 |---|---|
 | Timer ends with a leader | **SOLD** to the leading team for its bid |
 | Timer ends with no bids | **UNSOLD** |
-| Admin "Close bidding & settle" | Same as timer end, at the current state. If a new bid arrived after the admin looked, the close is rejected and must be confirmed again |
+
+In both modes:
+
+| Situation | Result |
+|---|---|
+| Admin "Close bidding & settle" (shown as "Sell to highest bidder" once the timer has run out) | Sells to the leading team for its bid, or UNSOLD if nobody bid. If a new bid arrived after the admin looked, the close is rejected and must be confirmed again |
+| Admin "Mark sold" | Sells to the chosen team at the chosen price; if that team is not already leading at that price, the price is recorded as the final bid first |
 | Admin "Mark unsold" | Always allowed (auctioneer override). With bids, the highest bid is set aside: no purchase, nobody charged, bids stay in history, and the audit log records the set-aside bid. A stale confirmation (the lot changed meanwhile) is rejected |
 | Admin "Cancel lot" (reason required) | No purchase. Bids stay in history. The player can be put back in the queue or left unsold |
 
@@ -67,6 +84,11 @@ The result stays on screen until the admin presses **Next player**, or until the
 
   so a team always keeps enough to buy a base-price player for each remaining minimum slot. The same formula runs on the server and in the captain app.
 - **Role targets** (batsmen, bowlers, etc.) are informational only; they are not enforced.
+
+## Queue order
+
+- Players are auctioned in queue order. The admin can reorder or shuffle the queue at any time; this never affects the player currently up for bidding.
+- **Female players first** (event setting, **on** by default): players marked **Female** on the Players page always come first in the queue. This holds after Shuffle (each group is shuffled on its own), after a manual reorder, and when players are added, requeued or put into a new round. Players without a gender set count with the rest.
 
 ## Rounds
 

@@ -86,7 +86,8 @@ export async function seedAuction(
     actorOf((await createUser(ctx, { userId: null, role: 'SYSTEM', label: 'test' }, { username: `admin${tag}`, displayName: 'Admin', role: 'ADMIN', password: 'adminpass123' }, { mustChange: false })).user);
   const auction = await createAuction(ctx, admin, { name: `Test Auction ${tag}` });
   if (opts.rules) await updateRuleSettings(ctx, admin, auction.id, opts.rules);
-  if (opts.cosmetic) await updateCosmeticSettings(ctx, admin, auction.id, opts.cosmetic);
+  // Most tests cover automatic settlement at timer end; tests of "wait for the auctioneer" opt in.
+  await updateCosmeticSettings(ctx, admin, auction.id, { holdAtTimerEnd: false, ...opts.cosmetic });
   const captains: Actor[] = [];
   const teamIds: string[] = [];
   for (let i = 0; i < (opts.teams ?? 3); i++) {

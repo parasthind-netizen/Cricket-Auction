@@ -106,7 +106,11 @@ export function ProjectorView({ snapshot: s, remainingMs, conn, rosters, celebra
                   </Bump>
                 </div>
                 <div className="mt-2 min-h-10">{leader ? <Bump value={leader.id}><TeamChip team={leader} size={vh < 820 ? 'md' : 'lg'} wrap /></Bump> : <span className="text-lg text-slate-400 sm:text-xl">Waiting for the first bid</span>}</div>
-                <div className="mt-2 text-sm text-slate-400">{s.rules.allowJumpBids ? 'Next bid from' : 'Next bid'} {money(lot.nextBidAmount)} · {lot.bidCount} bids</div>
+                {lot.status === 'LIVE' && s.rules.holdAtTimerEnd && remainingMs !== null && remainingMs <= 0 ? (
+                  <div className="mt-2 text-base font-bold text-gold-300" data-testid="bidding-closed">Bidding closed. The auctioneer decides.</div>
+                ) : (
+                  <div className="mt-2 text-sm text-slate-400">{s.rules.allowJumpBids ? 'Next bid from' : 'Next bid'} {money(lot.nextBidAmount)} · {lot.bidCount} bids</div>
+                )}
               </div>
               <div className="glass flex flex-wrap items-center justify-center gap-4 rounded-3xl p-3 sm:gap-6 sm:p-4">
                 <Countdown remainingMs={remainingMs} total={Math.max(s.rules.playerTimerSec, Math.ceil((lot.remainingMs ?? 0) / 1000))} status={lot.status} size={timerSize} />

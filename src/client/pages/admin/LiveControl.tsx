@@ -253,15 +253,25 @@ function CurrentLot({ s, remaining, run, canControl }: { s: AdminSnapshot; remai
   const leader = s.teams.find((t) => t.id === lot.leadingTeamId);
   const [requeue, setRequeue] = useState(true);
   const overdue = lot.status === 'LIVE' && remaining !== null && remaining <= 0;
+  // Timer over and the event waits for the auctioneer: bidding is closed until the admin decides.
+  const held = overdue && s.rules.holdAtTimerEnd;
   return (
     <div className="space-y-5">
       <div className="grid items-center gap-5 sm:grid-cols-[1fr_auto]">
         <PlayerCard lot={lot} money={money} />
         <div className="flex flex-col items-center gap-2">
           <Countdown remainingMs={remaining} total={s.rules.playerTimerSec} status={lot.status} size={140} />
-          {overdue && <Badge tone="amber">Settling…</Badge>}
+          {overdue && <Badge tone="amber">{held ? 'Waiting for you' : 'Settling…'}</Badge>}
         </div>
       </div>
+      {held && (
+        <div className="rounded-2xl border border-gold-400/40 bg-gold-400/10 p-4" role="status" data-testid="timer-up">
+          <div className="font-bold text-gold-300">Time is up. Bidding is closed until you decide.</div>
+          <p className="mt-1 text-sm text-slate-300">
+            {leader ? `${leader.name} has the highest bid: ${money(lot.highestAmount)}.` : 'No team has bid.'} Sell to the highest bidder, use Mark sold to pick any team and price, or Mark unsold. +10s reopens bidding.
+          </p>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 sm:grid-cols-3">
         <div>
           <div className="text-xs uppercase tracking-wide text-slate-400">Highest bid</div>
@@ -287,22 +297,25 @@ function CurrentLot({ s, remaining, run, canControl }: { s: AdminSnapshot; remai
         <Button icon={<Clock className="size-4" />} disabled={!canControl} onClick={() => run({ type: 'LOT_ADD_TIME', appearanceId: lot.appearanceId, seconds: 30 }, '+30 seconds')}>
           +30s
         </Button>
-        <ConfirmButton
-          buttonVariant="gold"
-          variant="gold"
-          icon={<Gavel className="size-4" />}
-          disabled={!canControl}
-          title={lot.leadingTeamId ? `Sell ${lot.playerName} now?` : `Close ${lot.playerName} with no bids?`}
-          description={
-            lot.leadingTeamId
-              ? `Sells to ${leader?.name} for ${money(lot.highestAmount)}. If a new bid arrives before you confirm, the server rejects this and asks you to review again.`
-              : 'There are no valid bids, so the player is marked UNSOLD.'
-          }
-          confirmLabel={lot.leadingTeamId ? 'Sell now' : 'Mark unsold'}
-          onConfirm={() => run({ type: 'LOT_CLOSE', appearanceId: lot.appearanceId, expectedLotVersion: lot.lotVersion }, lot.leadingTeamId ? 'Sold' : 'Unsold')}
-        >
-          Close bidding & settle
-        </ConfirmButton>
+        {/* With the timer over and no bids, Mark sold / Mark unsold are the choices. */}
+        {!(held && !lot.leadingTeamId) && (
+          <ConfirmButton
+            buttonVariant="gold"
+            variant="gold"
+            icon={<Gavel className="size-4" />}
+            disabled={!canControl}
+            title={lot.leadingTeamId ? `Sell ${lot.playerName} now?` : `Close ${lot.playerName} with no bids?`}
+            description={
+              lot.leadingTeamId
+                ? `Sells to ${leader?.name} for ${money(lot.highestAmount)}. If a new bid arrives before you confirm, the server rejects this and asks you to review again.`
+                : 'There are no valid bids, so the player is marked UNSOLD.'
+            }
+            confirmLabel={lot.leadingTeamId ? 'Sell now' : 'Mark unsold'}
+            onConfirm={() => run({ type: 'LOT_CLOSE', appearanceId: lot.appearanceId, expectedLotVersion: lot.lotVersion }, lot.leadingTeamId ? 'Sold' : 'Unsold')}
+          >
+            {held ? 'Sell to highest bidder' : 'Close bidding & settle'}
+          </ConfirmButton>
+        )}
         <MarkSoldButton s={s} run={run} canControl={canControl} />
         <ConfirmButton
           icon={<Ban className="size-4" />}
@@ -336,7 +349,8 @@ function CurrentLot({ s, remaining, run, canControl }: { s: AdminSnapshot; remai
           Cancel lot
         </ConfirmButton>
       </div>
-      <RecordBidPanel s={s} run={run} canControl={canControl} />
+      {/* Bids called out in the room only while bidding is open; afterwards Mark sold sets team and price. */}
+      {!held && <RecordBidPanel s={s} run={run} canControl={canControl} />}
       <div>
         <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-slate-400">Bids on this lot</h3>
         {s.lotBids.length === 0 ? (
@@ -379,7 +393,7 @@ function QueuePanel({ s, run, canControl }: { s: AdminSnapshot; run: Run; canCon
     <Card>
       <CardHeader
         title={`Queue (${s.queue.length})`}
-        subtitle="Reordering never affects the active player."
+        subtitle={s.femaleFirst ? 'Female players stay at the top (event setting), also after Shuffle. Reordering never affects the active player.' : 'Reordering never affects the active player.'}
         actions={
           <>
             <Button size="sm" icon={<Shuffle className="size-4" />} disabled={!canControl || !s.queue.length} onClick={() => run({ type: 'QUEUE_SHUFFLE' }, 'Queue shuffled')}>
@@ -403,7 +417,10 @@ function QueuePanel({ s, run, canControl }: { s: AdminSnapshot; run: Run; canCon
                 <span className="tabular w-6 text-slate-500">{i + 1}</span>
                 <Avatar name={q.playerName} photoUrl={q.photoUrl} role={q.role} size={32} />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-semibold text-white">{q.playerName}</div>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="truncate font-semibold text-white">{q.playerName}</span>
+                    {q.female && <Badge tone="violet">Female</Badge>}
+                  </div>
                   <div className="truncate text-xs text-slate-400">
                     {q.employeeId} · {ROLE_LABELS[q.role]} · R{q.roundNumber} · base {money(q.basePrice)}
                   </div>

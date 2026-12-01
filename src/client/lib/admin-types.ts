@@ -1,6 +1,6 @@
 import type { IncrementBand as IncrementBandLike } from '@shared/rules';
-import type { AuctionStatus, Availability, DisplaySettings, AudioSettings, PlayerRole, Theme } from '@shared/types';
-export type { AuctionStatus, Availability, DisplaySettings, AudioSettings, PlayerRole, Theme };
+import type { AuctionStatus, Availability, DisplaySettings, AudioSettings, Gender, PlayerRole, Theme } from '@shared/types';
+export type { AuctionStatus, Availability, DisplaySettings, AudioSettings, Gender, PlayerRole, Theme };
 
 export interface AuctionSummary {
   id: string;
@@ -46,6 +46,8 @@ export interface AuctionDetail {
   antiSnipeResetSec: number;
   resultDisplaySec: number;
   advanceMode: 'MANUAL' | 'AUTO';
+  holdAtTimerEnd: boolean;
+  femaleFirst: boolean;
   minSquadSize: number;
   maxSquadSize: number;
   reserveForMinSquad: boolean;
@@ -71,6 +73,7 @@ export interface Player {
   bowlingStyle: string | null;
   profile: string | null;
   availability: Availability;
+  gender: Gender | null;
   defaultBasePrice: number | null;
   category: string | null;
   photoId: string | null;

@@ -2,7 +2,8 @@
  * Browser acceptance flow (spec §15): one admin, two captains (one on a mobile
  * viewport) and one audience/projector context (1920×1080). Start a player,
  * bid from both captains, observe the public update, pause/resume, let the
- * timer settle, verify roster and budget, export the result.
+ * timer runs out (bidding closes, the auctioneer sells to the highest bidder),
+ * verify roster and budget, export the result.
  * Also checks sound unlock + accepted-bid/SOLD effects and that a rejected bid
  * never triggers a success sound.
  */
@@ -133,8 +134,19 @@ test('full live auction flow across admin, captains and projector', async ({ bro
   await expect(projector.getByRole('heading', { name: 'Auction paused' })).toHaveCount(0);
   await projector.screenshot({ path: test.info().outputPath('projector-live-1920.png') });
 
-  // ---------- Let the timer settle (worker) ----------
-  await expect(projector.getByText('Sold!')).toBeVisible({ timeout: 45_000 });
+  // ---------- Timer runs out: bidding closes and the lot waits for the auctioneer (default) ----------
+  await expect(projector.getByTestId('bidding-closed')).toBeVisible({ timeout: 45_000 });
+  await expect(c2.getByText('Bidding closed. The auctioneer decides.')).toBeVisible();
+  await expect(c1.getByTestId('bid-button')).toBeDisabled();
+  await expect(admin.getByTestId('timer-up')).toContainText('Bravo Bolts has the highest bid');
+  await projector.waitForTimeout(1500); // the worker has passed the deadline: still no automatic sale
+  await expect(projector.getByText('Sold!')).toHaveCount(0);
+  await admin.screenshot({ path: test.info().outputPath('admin-timer-up.png') });
+  await projector.screenshot({ path: test.info().outputPath('projector-bidding-closed-1920.png') });
+  await c2.screenshot({ path: test.info().outputPath('captain-mobile-bidding-closed.png') });
+  await admin.getByRole('button', { name: 'Sell to highest bidder' }).click();
+  await admin.getByRole('alertdialog').getByRole('button', { name: 'Sell now' }).click();
+  await expect(projector.getByText('Sold!')).toBeVisible();
   await projector.screenshot({ path: test.info().outputPath('projector-sold-1920.png') });
   await expect.poll(async () => (await audioLog(projector)).includes('SOLD')).toBe(true);
   await expect(c2.getByText('Sold!')).toBeVisible();

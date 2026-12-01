@@ -13,6 +13,7 @@ import { invalidState, notFound, validation } from '../errors';
 import type { Auction } from '../generated/prisma/client';
 import { writeAudit } from '../domain/audit';
 import type { Actor, Ctx } from '../domain/context';
+import { applyFemaleFirst } from '../domain/lots';
 import { squadRulesOf, teamFundsOf } from '../domain/rules-of';
 import { emitEvent, withAuctionTx } from '../domain/tx';
 import { createAudienceLinkInTx } from './audience';
@@ -67,6 +68,8 @@ export async function createAuction(ctx: Ctx, actor: Actor, input: z.input<typeo
         inrPerPoint: source?.inrPerPoint ?? 1000,
         resultDisplaySec: source?.resultDisplaySec ?? 8,
         advanceMode: source?.advanceMode ?? 'MANUAL',
+        holdAtTimerEnd: source?.holdAtTimerEnd ?? true,
+        femaleFirst: source?.femaleFirst ?? true,
         ...(source ? (pickRules(source) as object) : {}),
         currentRound: 1,
         duplicatedFromId: source?.id ?? null,
@@ -143,6 +146,8 @@ export async function updateCosmeticSettings(ctx: Ctx, actor: Actor, auctionId: 
         audio: data.audio as Prisma.InputJsonValue | undefined,
       },
     });
+    // Turning "female players first" on reorders the queue straight away.
+    if (data.femaleFirst && !before.femaleFirst) await applyFemaleFirst(tx, updated);
     await writeAudit(tx, actor, {
       action: 'auction.updateDisplaySettings',
       auctionId,
@@ -255,6 +260,7 @@ export async function activateAuction(ctx: Ctx, actor: Actor, auctionId: string)
       }
       for (let i = 0; i < ids.length; i++) await tx.appearance.update({ where: { id: ids[i] }, data: { queuePosition: i + 1 } });
     }
+    await applyFemaleFirst(tx, auction);
     await tx.auction.update({ where: { id: auctionId }, data: { status: 'READY' } });
     await writeAudit(tx, actor, { action: 'auction.activate', auctionId, entityType: 'Auction', entityId: auctionId, after: { warnings } });
     await emitEvent(tx, auctionId, 'AUCTION_STATUS', { status: 'READY' }, actor.userId);

@@ -108,6 +108,7 @@ export default function PlayersPage() {
                       <Avatar name={p.fullName} photoUrl={p.photoId ? `/media/${p.photoId}` : null} role={p.role} size={36} />
                       <div>
                         <div className="font-semibold text-white">{p.fullName}</div>
+                        {p.gender === 'FEMALE' && <Badge tone="violet">Female</Badge>}
                         {p.category && <Badge tone="gold">{p.category}</Badge>}
                         <div className="text-xs text-slate-400 md:hidden">
                           {p.employeeId} · {ROLE_LABELS[p.role]}
@@ -179,6 +180,7 @@ function PlayerEditor({ player, onClose, onSaved }: { player: Player | null; onC
     bowlingStyle: player?.bowlingStyle ?? '',
     profile: player?.profile ?? '',
     availability: player?.availability ?? 'AVAILABLE',
+    gender: player?.gender ?? '',
     defaultBasePrice: player?.defaultBasePrice?.toString() ?? '',
     category: player?.category ?? '',
     privateNotes: player?.privateNotes ?? '',
@@ -189,7 +191,7 @@ function PlayerEditor({ player, onClose, onSaved }: { player: Player | null; onC
   const save = async () => {
     setBusy(true);
     setError(null);
-    const body = { ...f, defaultBasePrice: f.defaultBasePrice ? Number(f.defaultBasePrice) : null };
+    const body = { ...f, gender: f.gender || null, defaultBasePrice: f.defaultBasePrice ? Number(f.defaultBasePrice) : null };
     try {
       if (player) await api.patch(`/api/admin/players/${player.id}`, body);
       else await api.post('/api/admin/players', body);
@@ -210,11 +212,12 @@ function PlayerEditor({ player, onClose, onSaved }: { player: Player | null; onC
         <Field label="Department" htmlFor="pd"><Input id="pd" value={f.department} onChange={(e) => set('department', e.target.value)} /></Field>
         <Field label="Email (admin only)" htmlFor="pm"><Input id="pm" type="email" value={f.email} onChange={(e) => set('email', e.target.value)} /></Field>
         <Field label="Role" htmlFor="pr"><Select id="pr" value={f.role} onChange={(e) => set('role', e.target.value)}>{PLAYER_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}</Select></Field>
+        <Field label="Gender" htmlFor="pg" hint="Events can put female players first in the queue."><Select id="pg" value={f.gender} onChange={(e) => set('gender', e.target.value)}><option value="">Not set</option><option value="FEMALE">Female</option><option value="MALE">Male</option></Select></Field>
         <Field label="Availability" htmlFor="pa"><Select id="pa" value={f.availability} onChange={(e) => set('availability', e.target.value)}><option value="AVAILABLE">Available</option><option value="UNAVAILABLE">Unavailable</option><option value="WITHDRAWN">Withdrawn</option></Select></Field>
+        <Field label="Category" htmlFor="pc"><Input id="pc" value={f.category} onChange={(e) => set('category', e.target.value)} placeholder="Marquee / A / B" /></Field>
         <Field label="Batting style" htmlFor="pb"><Input id="pb" value={f.battingStyle} onChange={(e) => set('battingStyle', e.target.value)} placeholder="Right-hand bat" /></Field>
         <Field label="Bowling style" htmlFor="pw"><Input id="pw" value={f.bowlingStyle} onChange={(e) => set('bowlingStyle', e.target.value)} placeholder="Right-arm medium" /></Field>
         <Field label="Default base price" htmlFor="pp" hint="Blank = event default. Events can override per player."><Input id="pp" type="number" min={1} value={f.defaultBasePrice} onChange={(e) => set('defaultBasePrice', e.target.value)} /></Field>
-        <Field label="Category" htmlFor="pc"><Input id="pc" value={f.category} onChange={(e) => set('category', e.target.value)} placeholder="Marquee / A / B" /></Field>
         <Field label="Short profile (may be shown publicly)" htmlFor="pf" className="md:col-span-2"><Textarea id="pf" value={f.profile} maxLength={600} onChange={(e) => set('profile', e.target.value)} /></Field>
         <Field label="Private notes (admin only)" htmlFor="pq" className="md:col-span-2"><Textarea id="pq" value={f.privateNotes} maxLength={1000} onChange={(e) => set('privateNotes', e.target.value)} /></Field>
       </div>
@@ -338,7 +341,7 @@ function ImportDialog({ open, onOpenChange, onDone }: { open: boolean; onOpenCha
       ) : undefined}>
       {!preview ? (
         <div className="space-y-4">
-          <InfoNote>Columns: employee_id, full_name, department, email, role (Batsman / Bowler / All-rounder / Wicketkeeper), batting_style, bowling_style, profile, availability, default_base_price, category.</InfoNote>
+          <InfoNote>Columns: employee_id, full_name, department, email, role (Batsman / Bowler / All-rounder / Wicketkeeper), gender (Female / Male, optional: a blank cell keeps what is set), batting_style, bowling_style, profile, availability, default_base_price, category.</InfoNote>
           <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-white/15 px-6 py-10 text-center hover:border-emerald-400/60">
             <Upload className="size-8 text-emerald-400" />
             <span className="font-semibold text-white">{busy ? 'Reading file…' : 'Choose a CSV or XLSX file'}</span>

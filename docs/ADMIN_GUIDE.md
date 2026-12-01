@@ -38,7 +38,8 @@ Defaults:
 1. Go to **Players** and download the **XLSX template** or **CSV template**.
 2. Fill in one row per employee. Required columns are `employee_id`, `full_name`, `role` and `availability`.
    - Roles: Batsman, Bowler, All-rounder, Wicketkeeper.
-   - Optional columns: department, email, batting and bowling style, short profile, default base price, category.
+   - Optional columns: department, email, **gender** (Female or Male; a blank cell keeps what is already set), batting and bowling style, short profile, default base price, category.
+   - You can also set **Gender** on each player's Edit form. Events put players marked Female first in the queue (see section 13).
 3. Click **Import** and choose the file. A **preview** shows:
    - new, changed and unchanged rows;
    - **row-level errors**, such as an unknown role or a duplicate employee ID.
@@ -155,10 +156,16 @@ Phones and laptops start **muted**, so the room does not echo. The projector is 
    - **Close bidding & settle**: sells to the current leader now, or marks the player unsold if nobody bid. If a new bid arrives while you confirm, the server asks you to review again.
    - **Mark unsold**: always available. If there are bids, the highest bid is set aside: nobody buys the player and nobody is charged. The bids stay in the history and the audit log records your decision.
    - **Cancel lot**: requires a reason. No sale is made, bids are kept for the record, and you can put the player back in the queue.
-5. When the timer reaches zero, the system **settles automatically**. The projector shows **SOLD** (with team and amount) or **UNSOLD**. The result stays on screen until you continue.
+5. When the timer reaches zero, **bidding closes and the player waits for you** (Auctions → Event details → **Wait for me when the timer runs out**, on by default). Captains can no longer bid; the projector and phones show "Bidding closed. The auctioneer decides." Live Control shows **Time is up** and you choose:
+   - **Sell to highest bidder** (when someone bid);
+   - **Mark sold**: pick any team and type the price;
+   - **Mark unsold**;
+   - **+10s / +30s** to reopen bidding.
+
+   The projector then shows **SOLD** (with team and amount) or **UNSOLD**, and the result stays on screen until you continue. With the setting off, the system settles automatically at zero: SOLD to the leader, or UNSOLD with no bids.
 6. Click **Next player**. In automatic mode, the next player starts after the result display time.
 
-Use the **arrows** in the queue and **Save order** to change the order, or **Shuffle**. Reordering never affects the player currently up for bidding.
+Use the **arrows** in the queue and **Save order** to change the order, or **Shuffle**. Reordering never affects the player currently up for bidding. With **Female players first** (Auctions → Event details, on by default), players marked Female stay at the top of the queue, also after Shuffle and when players are added; they carry a **Female** badge in the queue.
 
 ## 14. Run an unsold round
 
@@ -244,6 +251,7 @@ Go to **Reports**, choose a report and preview it. Then download **CSV** or **XL
 | Reason shown under the button | When |
 |---|---|
 | Auction is paused | The event is paused. |
+| Bidding closed. The auctioneer decides. | The timer ran out and the event waits for your decision. |
 | You are the highest bidder | Their team already leads. |
 | Your squad is full | The team has reached its maximum squad size. |
 | Not enough funds for the next bid | The next amount exceeds their maximum legal bid. |
