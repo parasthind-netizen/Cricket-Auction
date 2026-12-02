@@ -7,7 +7,7 @@ import { combinedReports, finalSquads } from '../../src/server/services/reports'
 import { enrollPlayers } from '../../src/server/services/enrollment';
 import { updateTeam } from '../../src/server/services/teams';
 import { createUser } from '../../src/server/services/users';
-import { createTestCtx, lotState, queued, resetDb, run, seedAuction, startNext, type Fixture } from '../helpers/ctx';
+import { createTestCtx, lotState, queued, resetDb, run, seedAuction, type Fixture } from '../helpers/ctx';
 
 const ctx = createTestCtx();
 afterAll(() => ctx.close());
