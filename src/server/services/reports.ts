@@ -3,7 +3,7 @@
  * team's cached totals against the ledger and flags any mismatch.
  */
 import { ROLE_LABELS } from '@shared/types';
-import { notFound } from '../errors';
+import { notFound, validation } from '../errors';
 import type { Ctx } from '../domain/context';
 import type { Sheet } from './spreadsheet';
 
@@ -275,6 +275,139 @@ export async function salesSheet(ctx: Ctx, auctionId: string): Promise<Sheet> {
       reversed_at: s.reversedAt?.toISOString() ?? '',
       correction_reason: corr.get(s.id)?.reason ?? '',
     })),
+  };
+}
+
+/**
+ * One report across several events, e.g. a main auction and a later event for the
+ * players left unsold. Teams are matched by name (ignoring case and extra spaces).
+ * Read-only: every figure comes from each event's own committed results.
+ */
+export async function combinedReports(ctx: Ctx, auctionIds: string[]): Promise<{ squads: Sheet; summary: Sheet }> {
+  const ids = [...new Set(auctionIds)];
+  if (ids.length < 2) throw validation('Choose at least two events to combine');
+  const auctions = await ctx.db.auction.findMany({ where: { id: { in: ids } } });
+  if (auctions.length !== ids.length) throw notFound('Auction');
+  auctions.sort((a, b) => (a.startedAt ?? a.createdAt).getTime() - (b.startedAt ?? b.createdAt).getTime());
+
+  interface Group {
+    name: string;
+    captains: string[];
+    playingCaptains: string[];
+    perEvent: Map<string, { spent: number; remaining: number; bought: number }>;
+    players: Array<Record<string, unknown> & { acquired: number; employee_id: string }>;
+  }
+  const groups = new Map<string, Group>();
+  const keyOf = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ');
+  const addOnce = (list: string[], v: string) => !list.includes(v) && list.push(v);
+
+  for (const a of auctions) {
+    const teams = await ctx.db.team.findMany({
+      where: { auctionId: a.id, archivedAt: null },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      include: { captain: { select: { displayName: true } } },
+    });
+    const roster = await ctx.db.rosterEntry.findMany({ where: { auctionId: a.id, releasedAt: null }, orderBy: { acquiredAt: 'asc' } });
+    const sales = await ctx.db.sale.findMany({ where: { id: { in: roster.map((r) => r.saleId) } } });
+    const players = await ctx.db.player.findMany({ where: { id: { in: roster.map((r) => r.playerId) } } });
+    const apps = await ctx.db.appearance.findMany({ where: { id: { in: sales.map((s) => s.appearanceId) } }, include: { round: true } });
+    const saleById = new Map(sales.map((s) => [s.id, s]));
+    const playerById = new Map(players.map((p) => [p.id, p]));
+    const appById = new Map(apps.map((x) => [x.id, x]));
+    for (const t of teams) {
+      const key = keyOf(t.name);
+      let g = groups.get(key);
+      if (!g) {
+        g = { name: t.name, captains: [], playingCaptains: [], perEvent: new Map(), players: [] };
+        groups.set(key, g);
+      }
+      if (t.captain) addOnce(g.captains, t.captain.displayName);
+      if (a.captainInSquad && t.captain) addOnce(g.playingCaptains, t.captain.displayName);
+      const own = roster.filter((r) => r.teamId === t.id);
+      g.perEvent.set(a.id, { spent: t.spent, remaining: t.budgetTotal - t.spent, bought: own.length });
+      for (const r of own) {
+        const sale = saleById.get(r.saleId)!;
+        const p = playerById.get(r.playerId)!;
+        const app = appById.get(sale.appearanceId)!;
+        g.players.push({
+          player: app.playerName,
+          employee_id: p.employeeId,
+          department: app.department ?? '',
+          role: ROLE_LABELS[app.playerRole],
+          event: a.name,
+          round: app.round.number,
+          amount: sale.amount,
+          acquired: r.acquiredAt.getTime(),
+        });
+      }
+    }
+  }
+
+  // A player bought in more than one of the events is flagged, never silently dropped.
+  const seen = new Map<string, number>();
+  for (const g of groups.values()) for (const p of g.players) seen.set(p.employee_id, (seen.get(p.employee_id) ?? 0) + 1);
+
+  const squadRows: Record<string, unknown>[] = [];
+  for (const g of groups.values()) {
+    const captain = g.captains.join(' / ');
+    for (const c of g.playingCaptains) {
+      squadRows.push({ team: g.name, captain, player: c, employee_id: '', department: '', role: 'Captain (playing)', event: '', round: '', amount: '', note: '' });
+    }
+    for (const { acquired: _a, ...p } of [...g.players].sort((x, y) => x.acquired - y.acquired)) {
+      squadRows.push({ team: g.name, captain, ...p, note: (seen.get(p.employee_id) ?? 0) > 1 ? 'Bought in more than one event: check' : '' });
+    }
+  }
+
+  const summaryRows = [...groups.values()].map((g) => {
+    const row: Record<string, unknown> = {
+      team: g.name,
+      captain: g.captains.join(' / '),
+      players_bought: g.players.length,
+      squad_size: g.players.length + (g.playingCaptains.length ? 1 : 0),
+      total_spent: [...g.perEvent.values()].reduce((s, e) => s + e.spent, 0),
+    };
+    auctions.forEach((a, i) => {
+      const e = g.perEvent.get(a.id);
+      row[`bought_${i}`] = e?.bought ?? '';
+      row[`spent_${i}`] = e?.spent ?? '';
+      row[`remaining_${i}`] = e?.remaining ?? '';
+    });
+    return row;
+  });
+
+  return {
+    squads: {
+      name: 'Combined squads',
+      columns: [
+        { key: 'team', header: 'Team', width: 20 },
+        { key: 'captain', header: 'Captain', width: 20 },
+        { key: 'player', header: 'Player', width: 24 },
+        { key: 'employee_id', header: 'Employee ID', width: 14 },
+        { key: 'department', header: 'Department', width: 16 },
+        { key: 'role', header: 'Role', width: 14 },
+        { key: 'event', header: 'Event', width: 24 },
+        { key: 'round', header: 'Round', width: 8 },
+        { key: 'amount', header: 'Winning amount (pts)', width: 20 },
+        { key: 'note', header: 'Note', width: 30 },
+      ],
+      rows: squadRows,
+    },
+    summary: {
+      name: 'Combined team summary',
+      columns: [
+        { key: 'team', header: 'Team', width: 20 },
+        { key: 'captain', header: 'Captain', width: 20 },
+        { key: 'players_bought', header: 'Players bought' },
+        { key: 'squad_size', header: 'Squad size (with playing captain)' },
+        { key: 'total_spent', header: 'Total spent (pts)' },
+        ...auctions.flatMap((a, i) => [
+          { key: `bought_${i}`, header: `Bought in ${a.name}` },
+          { key: `spent_${i}`, header: `Spent in ${a.name}` },
+          { key: `remaining_${i}`, header: `Left after ${a.name}` },
+        ]),
+      ],
+      rows: summaryRows,
+    },
   };
 }
 

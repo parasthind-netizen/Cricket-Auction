@@ -36,4 +36,6 @@ export class AppError extends Error {
 export const notFound = (what = 'Resource') => new AppError('NOT_FOUND', `${what} not found`);
 export const forbidden = (msg = 'You do not have permission to do that') => new AppError('FORBIDDEN', msg);
 export const invalidState = (msg: string, reason?: string) => new AppError('INVALID_STATE', msg, { reason });
+/** Shown when someone tries to change a completed event. */
+export const REOPEN_HINT = 'This event is completed. Click "Reopen for corrections" (Live Control or the event page) to make changes, then end it again.';
 export const validation = (msg: string, details?: unknown) => new AppError('VALIDATION', msg, { details });

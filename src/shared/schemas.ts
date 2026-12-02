@@ -30,6 +30,8 @@ export const adminCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('AUCTION_PAUSE'), reason: z.string().trim().max(200).optional() }),
   z.object({ type: z.literal('AUCTION_RESUME') }),
   z.object({ type: z.literal('AUCTION_COMPLETE') }),
+  /** Completed event back to paused, to correct teams, captains, budgets or sales; then end it again. */
+  z.object({ type: z.literal('AUCTION_REOPEN'), reason }),
   z.object({ type: z.literal('LOT_SELECT'), appearanceId: id.nullable() }),
   z.object({ type: z.literal('LOT_START'), appearanceId: id }),
   z.object({

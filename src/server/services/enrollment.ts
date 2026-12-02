@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 import type { Tx } from '../db';
-import { invalidState, notFound } from '../errors';
+import { invalidState, notFound, REOPEN_HINT } from '../errors';
 import type { Auction, Player } from '../generated/prisma/client';
 import { writeAudit } from '../domain/audit';
 import type { Actor, Ctx } from '../domain/context';
@@ -21,7 +21,7 @@ function statusForAvailability(p: Player) {
 export async function enrollPlayers(ctx: Ctx, actor: Actor, auctionId: string, playerIds: string[], opts: { basePriceOverride?: number | null } = {}) {
   return withAuctionTx(ctx, auctionId, async (tx) => {
     const auction = await tx.auction.findUniqueOrThrow({ where: { id: auctionId } });
-    if (CLOSED.includes(auction.status)) throw invalidState('This auction is closed');
+    if (CLOSED.includes(auction.status)) throw invalidState(auction.status === 'COMPLETED' ? REOPEN_HINT : 'Archived events are read-only');
     const players = await tx.player.findMany({ where: { id: { in: playerIds }, archivedAt: null } });
     const existing = await tx.enrollment.findMany({ where: { auctionId, playerId: { in: playerIds } }, select: { playerId: true } });
     const skip = new Set(existing.map((e) => e.playerId));
@@ -147,7 +147,7 @@ export async function restoreEnrollment(ctx: Ctx, actor: Actor, enrollmentId: st
   if (!enrollment) throw notFound('Enrollment');
   return withAuctionTx(ctx, enrollment.auctionId, async (tx) => {
     const auction = await tx.auction.findUniqueOrThrow({ where: { id: enrollment.auctionId } });
-    if (CLOSED.includes(auction.status)) throw invalidState('This auction is closed');
+    if (CLOSED.includes(auction.status)) throw invalidState(auction.status === 'COMPLETED' ? REOPEN_HINT : 'Archived events are read-only');
     const current = await tx.enrollment.findUniqueOrThrow({ where: { id: enrollmentId } });
     if (current.status !== 'WITHDRAWN' && current.status !== 'UNAVAILABLE') throw invalidState('Only withdrawn or unavailable players can be restored');
     if (enrollment.player.availability !== 'AVAILABLE') throw invalidState('Mark the player available first');

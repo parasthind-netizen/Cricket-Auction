@@ -40,7 +40,7 @@ import {
   TEMPLATE_EXAMPLE_ROWS,
   updatePlayer,
 } from '../../services/players';
-import { budgetSummary, buildReport, finalSquads, REPORT_KINDS, type ReportKind } from '../../services/reports';
+import { budgetSummary, buildReport, combinedReports, finalSquads, REPORT_KINDS, type ReportKind } from '../../services/reports';
 import { toCsv, toXlsx, type Sheet } from '../../services/spreadsheet';
 import { archiveTeam, createTeam, listTeams, setTeamLogo, teamsFromTemplates, templateSchema, updateTeam } from '../../services/teams';
 import { createUser, deleteUser, issueResetLink, listUsers, updateUser } from '../../services/users';
@@ -544,6 +544,23 @@ export function adminRouter(ctx: Ctx, realtime: RealtimeInfo) {
       return res.json({ ...sheet, ...extra });
     }
     await sendSheet(res, sheet, format, `${auction.name}-${kind}`);
+  });
+  // Several events in one report (e.g. the main auction and a later one for unsold players).
+  r.get('/reports/combined', async (req, res) => {
+    const ids = String(req.query.auctions ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 20);
+    const kind = req.query.kind === 'summary' ? 'summary' : req.query.kind === 'all' ? 'all' : 'squads';
+    const format = kind === 'all' ? 'xlsx' : fmt(req.query.format);
+    const { squads, summary } = await combinedReports(ctx, ids);
+    await writeAudit(ctx.db, actorOf(req), { action: 'report.exportCombined', entityType: 'Report', entityId: kind, after: { auctions: ids, format } });
+    if (format === 'json') {
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json(kind === 'summary' ? summary : squads);
+    }
+    await sendSheet(res, kind === 'all' ? [squads, summary] : kind === 'summary' ? summary : squads, format, `combined-${kind === 'all' ? 'reports' : kind}`);
   });
   r.get('/auctions/:id/reports-all.xlsx', async (req, res) => {
     const id = String(req.params.id);

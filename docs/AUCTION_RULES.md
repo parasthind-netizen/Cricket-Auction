@@ -98,7 +98,9 @@ The result stays on screen until the admin presses **Next player**, or until the
 
 ## Corrections
 
-If a sale was recorded wrongly, the admin pauses the auction and **reverses the sale** with a reason:
+After the event, the admin can **reopen it for corrections** (reason required, audited): it returns to paused, everything that can change while paused can be corrected, and **End event** completes it again.
+
+If a sale was recorded wrongly, the admin pauses the auction (or reopens a completed one) and **reverses the sale** with a reason:
 
 - the team is refunded exactly once and the player leaves the squad;
 - the original result, bids and correction stay in history and the audit log;

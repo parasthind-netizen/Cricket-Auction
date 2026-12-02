@@ -164,6 +164,19 @@ function LiveConsole({ auctionId }: { auctionId: string }) {
             </ConfirmButton>
           )}
           {lot && (status === 'LIVE' || status === 'PAUSED') && <span className="text-xs text-slate-400">Settle or cancel the active player before ending the event.</span>}
+          {status === 'COMPLETED' && (
+            <ConfirmButton
+              icon={<RotateCcw className="size-4" />}
+              disabled={!canControl}
+              title="Reopen this event for corrections?"
+              description="The event goes back to paused. You can then change teams, captains, budgets and rules, correct sales, and auction unsold players again. Click End event when you are done; the reports use the corrected results."
+              requireReason
+              confirmLabel="Reopen"
+              onConfirm={(reason) => run({ type: 'AUCTION_REOPEN', reason }, 'Event reopened for corrections')}
+            >
+              Reopen for corrections
+            </ConfirmButton>
+          )}
           <div className="ml-auto flex items-center gap-2">
             <Button variant={s.auction.musicPlaying ? 'secondary' : 'outline'} icon={<Music2 className="size-4" />} disabled={!canControl || status === 'ARCHIVED'} onClick={() => run({ type: 'MUSIC_CUE', playing: !s.auction.musicPlaying }, s.auction.musicPlaying ? 'Music cue stopped' : 'Music cue started')}>
               {s.auction.musicPlaying ? 'Stop music cue' : 'Start music cue'}

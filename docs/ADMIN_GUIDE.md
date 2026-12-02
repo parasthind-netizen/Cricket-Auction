@@ -234,6 +234,10 @@ Go to **Reports**, choose a report and preview it. Then download **CSV** or **XL
 
 **Print final squads** opens a print-friendly page.
 
+**Combined report (several events)**, at the bottom of Reports: tick two or more events, for example your main auction and a second event for the players left unsold. **Combined squads** lists every team's players from all ticked events, with the event and price of each. **Combined team summary** shows each team's players bought, squad size, total spent, and what it bought, spent and had left in each event. Teams with the same name are put together. A player bought in more than one event is marked "check". Download CSV or XLSX, or **Both sheets (XLSX)**.
+
+**Correcting a completed event:** in Live Control (or on the event's page) click **Reopen for corrections** and give a reason (it goes in the audit log). The event goes back to paused: change team names, logos and captains, adjust budgets, correct sales (**Correct** in Completed sales, with **Requeue the player** to sell them again), or auction unsold players. Click **End event** when done; reports use the corrected results.
+
 ## 19. Audit log
 
 **Audit Log** lists who did what and when: sign-ins, rule changes, budget adjustments, cancellations, corrections, exports and more. It includes the reason and the before/after values. Filter it by event, action or person. Passwords and link tokens are never recorded.

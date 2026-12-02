@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { CheckCircle2, Download, FileSpreadsheet, Printer, XCircle } from 'lucide-react';
 import { api, errorMessage } from '../../lib/api';
-import { Button, Card, CardHeader, EmptyState, LoadingBlock, PageHeader, Select, Table, Td, Th } from '../../components/ui';
+import type { AuctionSummary } from '../../lib/admin-types';
+import { Button, Card, CardHeader, EmptyState, LoadingBlock, PageHeader, Select, StatusBadge, Table, Td, Th } from '../../components/ui';
 import { RequireAuction } from './AdminApp';
 
 const KINDS = [
@@ -28,6 +29,7 @@ export default function ReportsPage() {
     <>
       <PageHeader title="Reports" subtitle="All figures come from committed database state. Exports neutralise spreadsheet formulas." />
       <RequireAuction>{(id) => <Body auctionId={id} />}</RequireAuction>
+      <CombinedReports />
     </>
   );
 }
@@ -76,31 +78,100 @@ function Body({ auctionId }: { auctionId: string }) {
           {q.data.allReconcile ? 'Every team reconciles: ledger balance = adjusted budget − spent, and squads match sales.' : 'A team does not reconcile — investigate before publishing results.'}
         </div>
       )}
-      {q.isLoading ? (
+      {q.isLoading ? <LoadingBlock /> : !q.data?.rows.length ? <EmptyState title="Nothing to show yet" /> : <SheetTable sheet={q.data} />}
+    </Card>
+  );
+}
+
+function SheetTable({ sheet }: { sheet: SheetJson }) {
+  return (
+    <Table className="mt-2 max-h-[70vh]">
+      <thead>
+        <tr>
+          {sheet.columns.map((c) => (
+            <Th key={c.key}>{c.header}</Th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {sheet.rows.map((r, i) => (
+          <tr key={i} className="hover:bg-white/[0.03]">
+            {sheet.columns.map((c) => (
+              <Td key={c.key} className="tabular">
+                {String(r[c.key] ?? '')}
+              </Td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </Table>
+  );
+}
+
+/**
+ * One report across several events, e.g. the main auction and a later event for
+ * the players left unsold. Teams with the same name are put together.
+ */
+function CombinedReports() {
+  const auctions = useQuery({ queryKey: ['auctions', 'with-archived'], queryFn: () => api.get<AuctionSummary[]>('/api/admin/auctions?archived=true') });
+  const [picked, setPicked] = useState<string[]>([]);
+  const [kind, setKind] = useState<'squads' | 'summary'>('squads');
+  const ids = encodeURIComponent(picked.join(','));
+  const ready = picked.length >= 2;
+  const q = useQuery({
+    queryKey: ['combined-report', picked.join(','), kind],
+    enabled: ready,
+    queryFn: () => api.get<SheetJson>(`/api/admin/reports/combined?auctions=${ids}&kind=${kind}&format=json`),
+  });
+  const dl = (k: string, format: 'csv' | 'xlsx') =>
+    api.download(`/api/admin/reports/combined?auctions=${ids}&kind=${k}&format=${format}`, `combined-${k}.${format}`).catch((e) => toast.error(errorMessage(e)));
+  const events = (auctions.data ?? []).filter((a) => a.status !== 'DRAFT');
+  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  return (
+    <Card className="mt-6" data-testid="combined-reports">
+      <CardHeader
+        title="Combined report (several events)"
+        subtitle="For example the main auction and a second event for players left unsold. Teams with the same name are put together; each player shows the event they were bought in."
+        actions={
+          <>
+            <Select value={kind} onChange={(e) => setKind(e.target.value as 'squads' | 'summary')} className="w-60" aria-label="Combined report">
+              <option value="squads">Combined squads</option>
+              <option value="summary">Combined team summary</option>
+            </Select>
+            <Button icon={<Download className="size-4" />} disabled={!ready} onClick={() => dl(kind, 'csv')}>
+              CSV
+            </Button>
+            <Button icon={<FileSpreadsheet className="size-4" />} disabled={!ready} onClick={() => dl(kind, 'xlsx')}>
+              XLSX
+            </Button>
+            <Button variant="secondary" disabled={!ready} onClick={() => dl('all', 'xlsx')}>
+              Both sheets (XLSX)
+            </Button>
+          </>
+        }
+      />
+      <fieldset className="flex flex-wrap gap-2 px-5 pt-4">
+        <legend className="sr-only">Events to combine</legend>
+        {auctions.isLoading && <LoadingBlock />}
+        {events.map((a) => (
+          <label key={a.id} className="flex cursor-pointer items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-sm hover:bg-white/[0.06]">
+            <input type="checkbox" className="size-4 accent-emerald-500" checked={picked.includes(a.id)} onChange={() => toggle(a.id)} />
+            <span className="font-semibold text-white">{a.name}</span>
+            <StatusBadge status={a.status} />
+          </label>
+        ))}
+        {!auctions.isLoading && events.length < 2 && <p className="text-sm text-slate-400">At least two events are needed.</p>}
+      </fieldset>
+      {!ready ? (
+        <EmptyState title="Choose two or more events">Tick the events to combine, for example your main auction and the event for unsold players.</EmptyState>
+      ) : q.isLoading ? (
         <LoadingBlock />
+      ) : q.error ? (
+        <EmptyState title="Could not build the report">{errorMessage(q.error)}</EmptyState>
       ) : !q.data?.rows.length ? (
         <EmptyState title="Nothing to show yet" />
       ) : (
-        <Table className="mt-2 max-h-[70vh]">
-          <thead>
-            <tr>
-              {q.data.columns.map((c) => (
-                <Th key={c.key}>{c.header}</Th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {q.data.rows.map((r, i) => (
-              <tr key={i} className="hover:bg-white/[0.03]">
-                {q.data!.columns.map((c) => (
-                  <Td key={c.key} className="tabular">
-                    {String(r[c.key] ?? '')}
-                  </Td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </Table>
+        <SheetTable sheet={q.data} />
       )}
     </Card>
   );

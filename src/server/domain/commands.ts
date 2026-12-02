@@ -412,6 +412,21 @@ async function handleAdmin(h: HandlerCtx, cmd: AdminCommand): Promise<HandlerRes
       return { version, data: { status: 'COMPLETED' } };
     }
 
+    case 'AUCTION_REOPEN': {
+      // Corrections after the event: back to PAUSED, where teams, captains, budgets, rules and
+      // sales can be changed through their usual checked paths. Nothing is deleted; the reason
+      // is audited, and "End event" completes it again.
+      requireStatus(auction, ['COMPLETED'], 'reopen the event');
+      const now = await dbNow(tx);
+      await tx.auction.update({
+        where: { id: auction.id },
+        data: { status: 'PAUSED', completedAt: null, pausedAt: now, pauseReason: 'Results are being corrected', revealStep: null },
+      });
+      await writeAudit(tx, actor, { action: 'auction.reopen', auctionId: auction.id, entityType: 'Auction', entityId: auction.id, reason: cmd.reason });
+      const version = await emitEvent(tx, auction.id, 'AUCTION_STATUS', { status: 'PAUSED', reopened: true }, actor.userId);
+      return { version, data: { status: 'PAUSED' } };
+    }
+
     case 'LOT_SELECT': {
       requireStatus(auction, ['READY', 'LIVE', 'PAUSED'], 'select a player');
       if (cmd.appearanceId) {

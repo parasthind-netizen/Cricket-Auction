@@ -3,7 +3,7 @@ import { maxLegalBid, effectiveMaxSquad, squadTotal } from '@shared/rules';
 import { teamInputSchema } from '@shared/schemas';
 import { z } from 'zod';
 import type { Tx } from '../db';
-import { invalidState, notFound, validation } from '../errors';
+import { invalidState, notFound, REOPEN_HINT, validation } from '../errors';
 import type { Auction } from '../generated/prisma/client';
 import { writeAudit } from '../domain/audit';
 import type { Actor, Ctx } from '../domain/context';
@@ -25,6 +25,7 @@ export async function createTeam(ctx: Ctx, actor: Actor, auctionId: string, inpu
   const data = teamInputSchema.parse(input);
   return withAuctionTx(ctx, auctionId, async (tx) => {
     const auction = await tx.auction.findUniqueOrThrow({ where: { id: auctionId } });
+    if (auction.status === 'COMPLETED') throw invalidState(REOPEN_HINT, 'COMPLETED');
     if (!['DRAFT', 'READY', 'PAUSED'].includes(auction.status)) {
       throw invalidState('Teams can only be added while the auction is in draft, ready or paused');
     }
@@ -65,7 +66,8 @@ export async function updateTeam(ctx: Ctx, actor: Actor, teamId: string, input: 
     await lockTeamRows(tx, [teamId]);
     const auction = await tx.auction.findUniqueOrThrow({ where: { id: auctionId } });
     const team = await tx.team.findUniqueOrThrow({ where: { id: teamId } });
-    if (auction.status === 'ARCHIVED' || auction.status === 'COMPLETED') throw invalidState('This auction is closed');
+    if (auction.status === 'ARCHIVED') throw invalidState('Archived events are read-only');
+    if (auction.status === 'COMPLETED') throw invalidState(REOPEN_HINT, 'COMPLETED');
     const restricted = Object.keys(data).filter((k) => !editableWhileLive.has(k));
     if (auction.status === 'LIVE' && restricted.length) {
       throw invalidState(`Pause the auction before changing ${restricted.join(', ')}`, 'NOT_PAUSED');

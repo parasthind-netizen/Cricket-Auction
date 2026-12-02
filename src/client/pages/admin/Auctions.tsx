@@ -305,6 +305,21 @@ function Lifecycle({ auction, onChange, hasErrors }: { auction: AuctionDetail; o
           Open Live Control
         </Button>
       )}
+      {auction.status === 'COMPLETED' && (
+        <ConfirmButton
+          icon={<Undo2 className="size-4" />}
+          title="Reopen this event for corrections?"
+          description="The event goes back to paused. You can then change teams, captains, budgets and rules, correct sales, and auction unsold players again. End the event from Live Control when you are done; the reports use the corrected results."
+          requireReason
+          confirmLabel="Reopen"
+          onConfirm={async (reason) => {
+            const r = await sendAdminCommand(auction.id, { type: 'AUCTION_REOPEN', reason });
+            if (commandToast(r, 'Event reopened for corrections')) onChange();
+          }}
+        >
+          Reopen for corrections
+        </ConfirmButton>
+      )}
       {['DRAFT', 'READY', 'COMPLETED'].includes(auction.status) && (
         <ConfirmButton
           icon={<Archive className="size-4" />}
