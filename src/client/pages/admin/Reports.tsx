@@ -159,6 +159,20 @@ function CombinedReports() {
             <Button variant="secondary" disabled={!ready} onClick={() => dl('all', 'xlsx')}>
               All sheets (XLSX)
             </Button>
+            {ready ? (
+              <a
+                href={`/admin/print-combined?auctions=${ids}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-emerald-500 px-4 text-sm font-semibold text-navy-950 hover:bg-emerald-400"
+              >
+                <Printer className="size-4" /> Print final squads
+              </a>
+            ) : (
+              <Button icon={<Printer className="size-4" />} disabled>
+                Print final squads
+              </Button>
+            )}
           </>
         }
       />

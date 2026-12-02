@@ -11,6 +11,7 @@ import { ChangePasswordPage, LinkLoginPage, LoginPage, NotFoundPage, ResetPasswo
 
 const AdminApp = lazy(() => import('./pages/admin/AdminApp'));
 const PrintSquadsPage = lazy(() => import('./pages/admin/PrintSquads'));
+const PrintCombinedSquadsPage = lazy(() => import('./pages/admin/PrintCombinedSquads'));
 const CaptainApp = lazy(() => import('./pages/captain/CaptainApp'));
 const AudiencePage = lazy(() => import('./pages/live/AudiencePage'));
 
@@ -67,6 +68,14 @@ function App() {
           element={
             <RequireRole role="ADMIN">
               <PrintSquadsPage />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/admin/print-combined"
+          element={
+            <RequireRole role="ADMIN">
+              <PrintCombinedSquadsPage />
             </RequireRole>
           }
         />

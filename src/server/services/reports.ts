@@ -292,6 +292,7 @@ export async function combinedReports(ctx: Ctx, auctionIds: string[]): Promise<{
 
   interface Group {
     name: string;
+    color: string;
     captains: string[];
     playingCaptains: string[];
     perEvent: Map<string, { spent: number; remaining: number; bought: number }>;
@@ -335,7 +336,7 @@ export async function combinedReports(ctx: Ctx, auctionIds: string[]): Promise<{
       const key = keyOf(t.name);
       let g = groups.get(key);
       if (!g) {
-        g = { name: t.name, captains: [], playingCaptains: [], perEvent: new Map(), players: [] };
+        g = { name: t.name, color: t.primaryColor, captains: [], playingCaptains: [], perEvent: new Map(), players: [] };
         groups.set(key, g);
       }
       if (t.captain) addOnce(g.captains, t.captain.displayName);
@@ -379,6 +380,7 @@ export async function combinedReports(ctx: Ctx, auctionIds: string[]): Promise<{
   const summaryRows = [...groups.values()].map((g) => {
     const row: Record<string, unknown> = {
       team: g.name,
+      color: g.color, // for the print page; not an exported column
       captain: g.captains.join(' / '),
       players_bought: g.players.length,
       squad_size: g.players.length + (g.playingCaptains.length ? 1 : 0),

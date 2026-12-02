@@ -74,6 +74,15 @@ test('combined report across two events, then reopen one for corrections', async
   await combined.getByLabel('Combined report').selectOption('squads');
   await expect(combined.getByRole('row').filter({ hasText: `Combo 4 ${stamp}` })).toContainText('Beta Blasters');
 
+  // ---- Print final squads for both events (same layout as one event's print page) ----
+  const [print] = await Promise.all([admin.context().waitForEvent('page'), combined.getByRole('link', { name: 'Print final squads' }).click()]);
+  const alphaBlock = print.getByTestId('print-team').filter({ hasText: 'Alpha Aces' });
+  await expect(alphaBlock).toContainText('Spent 450 pts');
+  await expect(alphaBlock.getByRole('row').filter({ hasText: `Combo 3 ${stamp}` })).toContainText(`Unsold round ${stamp}`);
+  await expect(print.getByTestId('print-team').filter({ hasText: 'Beta Blasters' })).toContainText(`Combo 4 ${stamp}`);
+  await print.screenshot({ path: test.info().outputPath('print-combined.png'), fullPage: true });
+  await print.close();
+
   // ---- Reopen the main event, rename a team, end it again ----
   await admin.goto('/admin/live');
   await admin.locator('#auction-picker').selectOption(mainId);

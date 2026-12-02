@@ -563,6 +563,20 @@ export function adminRouter(ctx: Ctx, realtime: RealtimeInfo) {
     }
     await sendSheet(res, sheets[kind], format, `combined-${kind}`);
   });
+  // Print-friendly combined final squads (same layout as one event's print page).
+  r.get('/reports/combined/print', async (req, res) => {
+    const ids = String(req.query.auctions ?? '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 20);
+    const { squads, summary } = await combinedReports(ctx, ids);
+    const events = await ctx.db.auction.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, season: true, companyName: true, currencyMode: true, inrPerPoint: true, startedAt: true, createdAt: true } });
+    events.sort((a, b) => (a.startedAt ?? a.createdAt).getTime() - (b.startedAt ?? b.createdAt).getTime());
+    await writeAudit(ctx.db, actorOf(req), { action: 'report.exportCombined', entityType: 'Report', entityId: 'print', after: { auctions: ids } });
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ events: events.map(({ startedAt: _s, createdAt: _c, ...e }) => e), rows: squads.rows, teams: summary.rows });
+  });
   r.get('/auctions/:id/reports-all.xlsx', async (req, res) => {
     const id = String(req.params.id);
     const auction = await auctionOr404(id);
