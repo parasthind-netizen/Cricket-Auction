@@ -283,7 +283,7 @@ export async function salesSheet(ctx: Ctx, auctionId: string): Promise<Sheet> {
  * players left unsold. Teams are matched by name (ignoring case and extra spaces).
  * Read-only: every figure comes from each event's own committed results.
  */
-export async function combinedReports(ctx: Ctx, auctionIds: string[]): Promise<{ squads: Sheet; summary: Sheet }> {
+export async function combinedReports(ctx: Ctx, auctionIds: string[]): Promise<{ squads: Sheet; summary: Sheet; unsold: Sheet }> {
   const ids = [...new Set(auctionIds)];
   if (ids.length < 2) throw validation('Choose at least two events to combine');
   const auctions = await ctx.db.auction.findMany({ where: { id: { in: ids } } });
@@ -300,8 +300,25 @@ export async function combinedReports(ctx: Ctx, auctionIds: string[]): Promise<{
   const groups = new Map<string, Group>();
   const keyOf = (name: string) => name.trim().toLowerCase().replace(/\s+/g, ' ');
   const addOnce = (list: string[], v: string) => !list.includes(v) && list.push(v);
+  const bought = new Set<string>();
+  // Players unsold (or never put up) in an event; a later event's entry replaces an earlier one.
+  const leftover = new Map<string, Record<string, unknown>>();
 
   for (const a of auctions) {
+    const open = await ctx.db.enrollment.findMany({ where: { auctionId: a.id, status: { in: ['UNSOLD', 'PENDING'] } }, include: { player: true } });
+    for (const e of open) {
+      leftover.set(e.playerId, {
+        player: e.player.fullName,
+        employee_id: e.player.employeeId,
+        department: e.player.department ?? '',
+        role: ROLE_LABELS[e.player.role],
+        event: a.name,
+        status: e.status === 'UNSOLD' ? 'Unsold' : 'Not auctioned',
+        base_price: e.basePriceOverride ?? e.player.defaultBasePrice ?? a.defaultBasePrice,
+        auction_id: a.id,
+        enrollment_id: e.id,
+      });
+    }
     const teams = await ctx.db.team.findMany({
       where: { auctionId: a.id, archivedAt: null },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
@@ -329,6 +346,7 @@ export async function combinedReports(ctx: Ctx, auctionIds: string[]): Promise<{
         const sale = saleById.get(r.saleId)!;
         const p = playerById.get(r.playerId)!;
         const app = appById.get(sale.appearanceId)!;
+        bought.add(r.playerId);
         g.players.push({
           player: app.playerName,
           employee_id: p.employeeId,
@@ -407,6 +425,23 @@ export async function combinedReports(ctx: Ctx, auctionIds: string[]): Promise<{
         ]),
       ],
       rows: summaryRows,
+    },
+    unsold: {
+      name: 'Still unsold',
+      columns: [
+        { key: 'player', header: 'Player', width: 24 },
+        { key: 'employee_id', header: 'Employee ID', width: 14 },
+        { key: 'department', header: 'Department', width: 16 },
+        { key: 'role', header: 'Role', width: 14 },
+        { key: 'event', header: 'Last event', width: 24 },
+        { key: 'status', header: 'Status', width: 14 },
+        { key: 'base_price', header: 'Base price (pts)', width: 16 },
+      ],
+      // Bought in any of the events: not left over. Rows carry the event and entry to assign them in.
+      rows: [...leftover.entries()]
+        .filter(([playerId]) => !bought.has(playerId))
+        .map(([, row]) => row)
+        .sort((x, y) => String(x.player).localeCompare(String(y.player))),
     },
   };
 }

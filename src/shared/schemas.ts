@@ -68,6 +68,8 @@ export const adminCommandSchema = z.discriminatedUnion('type', [
     basePrices: z.record(z.string(), positivePoints).optional(),
   }),
   z.object({ type: z.literal('SALE_REVERSE'), saleId: id, reason, requeue: z.boolean().default(false) }),
+  /** Assign an unsold (or not yet auctioned) player straight to a team at a price, without bidding. */
+  z.object({ type: z.literal('PLAYER_ASSIGN'), enrollmentId: id, teamId: id, amount: positivePoints }),
   z.object({
     type: z.literal('TEAM_ADJUST_BUDGET'),
     teamId: id,

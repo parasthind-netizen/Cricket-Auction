@@ -316,6 +316,7 @@ export type AuctionEventType =
   | 'BID_ACCEPTED'
   | 'TIMER_CHANGED'
   | 'LOT_SOLD'
+  | 'PLAYER_ASSIGNED'
   | 'LOT_UNSOLD'
   | 'LOT_CANCELLED'
   | 'QUEUE_CHANGED'

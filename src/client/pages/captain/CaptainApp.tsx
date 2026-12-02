@@ -64,9 +64,9 @@ function CaptainHome() {
   if (q.isLoading) return <Shell><LoadingBlock /></Shell>;
   const list = q.data ?? [];
   const active = list.filter((a) => ['READY', 'LIVE', 'PAUSED'].includes(a.status));
-  const running = active.filter((a) => a.status === 'LIVE' || a.status === 'PAUSED');
-  const target = running.length === 1 ? running[0] : active.length === 1 ? active[0] : null;
-  if (target) return <Navigate to={`/captain/${target.auctionId}`} replace />;
+  // Only with a single open event: a captain in several events picks one here (status badges
+  // update), and going back to this list must never bounce them into another event.
+  if (active.length === 1) return <Navigate to={`/captain/${active[0]!.auctionId}`} replace />;
   return (
     <Shell>
       <h1 className="mb-4 text-2xl font-extrabold text-white">My auctions</h1>

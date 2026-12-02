@@ -33,6 +33,7 @@ import {
   Toggle,
 } from '../../components/ui';
 import { WarningsList } from './Overview';
+import { AssignPlayerDialog } from './AssignPlayerDialog';
 import { useSelectedAuction } from './AdminApp';
 
 export default function AuctionsPage() {
@@ -659,7 +660,7 @@ function EnrollmentPanel({ auction, onChange }: { auction: AuctionDetail; onChan
           </thead>
           <tbody>
             {q.data.map((e) => (
-              <EnrollmentRowView key={e.id} e={e} money={money} preStart={preStart} closed={closed} onChange={() => { void q.refetch(); onChange(); }} />
+              <EnrollmentRowView key={e.id} e={e} money={money} preStart={preStart} closed={closed} auctionId={auction.id} canAssign={['LIVE', 'PAUSED', 'COMPLETED'].includes(auction.status)} onChange={() => { void q.refetch(); onChange(); }} />
             ))}
           </tbody>
         </Table>
@@ -669,8 +670,25 @@ function EnrollmentPanel({ auction, onChange }: { auction: AuctionDetail; onChan
   );
 }
 
-function EnrollmentRowView({ e, money, preStart, closed, onChange }: { e: EnrollmentRow; money: (v: number) => string; preStart: boolean; closed: boolean; onChange: () => void }) {
+function EnrollmentRowView({
+  e,
+  money,
+  preStart,
+  closed,
+  auctionId,
+  canAssign,
+  onChange,
+}: {
+  e: EnrollmentRow;
+  money: (v: number) => string;
+  preStart: boolean;
+  closed: boolean;
+  auctionId: string;
+  canAssign: boolean;
+  onChange: () => void;
+}) {
   const [price, setPrice] = useState(e.basePriceOverride?.toString() ?? '');
+  const [assigning, setAssigning] = useState(false);
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     try {
       await fn();
@@ -726,6 +744,14 @@ function EnrollmentRowView({ e, money, preStart, closed, onChange }: { e: Enroll
       </Td>
       <Td className="text-right">
         <div className="flex justify-end gap-1">
+          {canAssign && ['PENDING', 'UNSOLD'].includes(e.status) && (
+            <>
+              <Button size="sm" variant="primary" onClick={() => setAssigning(true)} aria-label={`Assign ${e.player.fullName} to a team`}>
+                Assign
+              </Button>
+              <AssignPlayerDialog open={assigning} onOpenChange={setAssigning} auctionId={auctionId} enrollmentId={e.id} playerName={e.player.fullName} basePrice={e.effectiveBasePrice} onDone={onChange} />
+            </>
+          )}
           {['PENDING', 'UNSOLD'].includes(e.status) && !closed && (
             <ConfirmButton size="sm" title={`Withdraw ${e.player.fullName}?`} description="Queued appearances are cancelled; history is kept." requireReason confirmLabel="Withdraw" onConfirm={(reason) => run(() => api.post(`/api/admin/enrollments/${e.id}/withdraw`, { reason }), 'Withdrawn')}>
               Withdraw

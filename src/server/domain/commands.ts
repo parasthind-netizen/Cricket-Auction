@@ -7,7 +7,7 @@
  * returns the original outcome; reuse with a different payload is rejected.
  */
 import crypto from 'node:crypto';
-import { antiSnipeDeadline, bidEligibility, checkBidAmount, maxLegalBid } from '@shared/rules';
+import { antiSnipeDeadline, bidEligibility, checkBidAmount, isSquadFull, maxLegalBid } from '@shared/rules';
 import { commandEnvelopeSchema, type AdminCommand, type BidCommand, type CommandEnvelope } from '@shared/schemas';
 import type { BidRejectReason, CommandResult } from '@shared/types';
 import { isUniqueViolation, Prisma, type Tx } from '../db';
@@ -17,6 +17,8 @@ import { writeAudit } from './audit';
 import type { Actor, Ctx } from './context';
 import {
   applyFemaleFirst,
+  basePriceFor,
+  currentRoundId,
   femaleFirstOrder,
   freezeLot,
   nextQueuePosition,
@@ -676,6 +678,9 @@ async function handleAdmin(h: HandlerCtx, cmd: AdminCommand): Promise<HandlerRes
     case 'SALE_REVERSE':
       return reverseSale(h, cmd);
 
+    case 'PLAYER_ASSIGN':
+      return assignPlayer(h, cmd);
+
     case 'TEAM_ADJUST_BUDGET': {
       requireStatus(auction, ['DRAFT', 'READY', 'PAUSED'], 'adjust a budget (pause the auction first)');
       await lockTeamRows(tx, [cmd.teamId]);
@@ -740,6 +745,101 @@ async function handleAdmin(h: HandlerCtx, cmd: AdminCommand): Promise<HandlerRes
       return { version, data };
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Assign a leftover player
+// ---------------------------------------------------------------------------
+
+/**
+ * Assign a player who went unsold (or was never put up) straight to a team at a
+ * price, without bidding: e.g. the players still left after every round. Same
+ * squad and budget checks as a purchase; recorded as the auctioneer's bid and a
+ * sale, so ledgers, rosters and reports stay consistent. No SOLD moment on the
+ * live screens; the audit log records it.
+ */
+async function assignPlayer(h: HandlerCtx, cmd: Extract<AdminCommand, { type: 'PLAYER_ASSIGN' }>): Promise<HandlerResult> {
+  const { tx, auction, actor } = h;
+  if (!actor.userId) throw forbidden('Only a signed-in administrator can assign a player');
+  requireStatus(auction, ['LIVE', 'PAUSED', 'COMPLETED'], 'assign a player');
+  if (auction.activeAppearanceId) throw invalidState('Settle or cancel the player up for bidding first', 'ACTIVE_LOT');
+  const enrollment = await tx.enrollment.findUnique({ where: { id: cmd.enrollmentId }, include: { player: true } });
+  if (!enrollment || enrollment.auctionId !== auction.id) throw notFound('Enrolled player');
+  const player = enrollment.player;
+  if (enrollment.status !== 'UNSOLD' && enrollment.status !== 'PENDING') {
+    throw invalidState(`${player.fullName} is ${enrollment.status.toLowerCase()}; only unsold or not yet auctioned players can be assigned`, 'NOT_UNSOLD');
+  }
+  const owned = await tx.rosterEntry.findFirst({ where: { auctionId: auction.id, playerId: player.id, releasedAt: null } });
+  if (owned) throw invalidState(`${player.fullName} already belongs to a team`, 'ALREADY_OWNED');
+  await lockTeamRows(tx, [cmd.teamId]);
+  const team = await tx.team.findUnique({ where: { id: cmd.teamId } });
+  if (!team || team.auctionId !== auction.id || team.archivedAt) throw notFound('Team');
+  const funds = teamFundsOf(team, auction);
+  const rules = squadRulesOf(auction);
+  if (isSquadFull(funds, rules)) throw invalidState(`${team.name}'s squad is full`, 'SQUAD_FULL');
+  const maxBid = maxLegalBid(funds, rules);
+  if (cmd.amount > maxBid) throw invalidState(`${team.name} can pay at most ${maxBid}`, 'INSUFFICIENT_FUNDS');
+
+  const now = await dbNow(tx);
+  // A queued entry for this player (not yet auctioned) is replaced by the assignment.
+  await tx.appearance.updateMany({
+    where: { enrollmentId: enrollment.id, status: 'QUEUED' },
+    data: { status: 'CANCELLED', cancelReason: 'Assigned to a team', settleReason: 'CANCELLED', settledAt: now },
+  });
+  if (auction.onDeckAppearanceId) {
+    const od = await tx.appearance.findUnique({ where: { id: auction.onDeckAppearanceId } });
+    if (od?.enrollmentId === enrollment.id) await tx.auction.update({ where: { id: auction.id }, data: { onDeckAppearanceId: null } });
+  }
+  const appearance = await tx.appearance.create({
+    data: {
+      auctionId: auction.id,
+      roundId: await currentRoundId(tx, auction),
+      enrollmentId: enrollment.id,
+      playerId: player.id,
+      status: 'SOLD',
+      queuePosition: await nextQueuePosition(tx, auction.id),
+      basePrice: basePriceFor(auction, enrollment, player),
+      ...playerSnapshot(player),
+      startedAt: now,
+      settledAt: now,
+      settleReason: 'ASSIGNED',
+      highestAmount: cmd.amount,
+      leadingTeamId: team.id,
+      bidCount: 1,
+    },
+  });
+  const bid = await tx.bid.create({
+    data: { auctionId: auction.id, appearanceId: appearance.id, teamId: team.id, userId: actor.userId, amount: cmd.amount, sequence: 1, idempotencyKey: h.idempotencyKey, createdAt: now },
+  });
+  await tx.appearance.update({ where: { id: appearance.id }, data: { leadingBidId: bid.id } });
+  const sale = await tx.sale.create({
+    data: { auctionId: auction.id, appearanceId: appearance.id, bidId: bid.id, playerId: player.id, teamId: team.id, amount: cmd.amount, playerName: player.fullName, teamName: team.name, createdAt: now },
+  });
+  await tx.rosterEntry.create({ data: { auctionId: auction.id, teamId: team.id, playerId: player.id, saleId: sale.id, acquiredAt: now } });
+  await tx.team.update({ where: { id: team.id }, data: { spent: { increment: cmd.amount }, squadCount: { increment: 1 } } });
+  await tx.ledgerEntry.create({
+    data: {
+      auctionId: auction.id,
+      teamId: team.id,
+      type: 'PURCHASE',
+      amount: -cmd.amount,
+      balanceAfter: team.budgetTotal - team.spent - cmd.amount,
+      saleId: sale.id,
+      reason: `Assigned ${player.fullName}`,
+      createdById: actor.userId,
+      createdAt: now,
+    },
+  });
+  await tx.enrollment.update({ where: { id: enrollment.id }, data: { status: 'SOLD' } });
+  await writeAudit(tx, actor, {
+    action: 'player.assign',
+    auctionId: auction.id,
+    entityType: 'Sale',
+    entityId: sale.id,
+    after: { player: player.fullName, team: team.name, amount: cmd.amount, previousStatus: enrollment.status },
+  });
+  const version = await emitEvent(tx, auction.id, 'PLAYER_ASSIGNED', { appearanceId: appearance.id, teamId: team.id, amount: cmd.amount, playerName: player.fullName }, actor.userId, { rostersChanged: true });
+  return { version, data: { saleId: sale.id, teamId: team.id, amount: cmd.amount } };
 }
 
 // ---------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { CheckCircle2, Download, FileSpreadsheet, Printer, XCircle } from 'lucide-react';
@@ -6,6 +6,7 @@ import { api, errorMessage } from '../../lib/api';
 import type { AuctionSummary } from '../../lib/admin-types';
 import { Button, Card, CardHeader, EmptyState, LoadingBlock, PageHeader, Select, StatusBadge, Table, Td, Th } from '../../components/ui';
 import { RequireAuction } from './AdminApp';
+import { AssignPlayerDialog } from './AssignPlayerDialog';
 
 const KINDS = [
   { value: 'final-squads', label: 'Final squads' },
@@ -83,7 +84,7 @@ function Body({ auctionId }: { auctionId: string }) {
   );
 }
 
-function SheetTable({ sheet }: { sheet: SheetJson }) {
+function SheetTable({ sheet, action }: { sheet: SheetJson; action?: { label: string; onClick: (row: Record<string, unknown>) => void } }) {
   return (
     <Table className="mt-2 max-h-[70vh]">
       <thead>
@@ -91,6 +92,7 @@ function SheetTable({ sheet }: { sheet: SheetJson }) {
           {sheet.columns.map((c) => (
             <Th key={c.key}>{c.header}</Th>
           ))}
+          {action && <Th className="text-right">Action</Th>}
         </tr>
       </thead>
       <tbody>
@@ -101,6 +103,13 @@ function SheetTable({ sheet }: { sheet: SheetJson }) {
                 {String(r[c.key] ?? '')}
               </Td>
             ))}
+            {action && (
+              <Td className="text-right">
+                <Button size="sm" variant="primary" onClick={() => action.onClick(r)} aria-label={`${action.label} ${String(r.player ?? '')}`}>
+                  {action.label}
+                </Button>
+              </Td>
+            )}
           </tr>
         ))}
       </tbody>
@@ -113,9 +122,11 @@ function SheetTable({ sheet }: { sheet: SheetJson }) {
  * the players left unsold. Teams with the same name are put together.
  */
 function CombinedReports() {
+  const qc = useQueryClient();
   const auctions = useQuery({ queryKey: ['auctions', 'with-archived'], queryFn: () => api.get<AuctionSummary[]>('/api/admin/auctions?archived=true') });
   const [picked, setPicked] = useState<string[]>([]);
-  const [kind, setKind] = useState<'squads' | 'summary'>('squads');
+  const [kind, setKind] = useState<'squads' | 'summary' | 'unsold'>('squads');
+  const [assigning, setAssigning] = useState<Record<string, unknown> | null>(null);
   const ids = encodeURIComponent(picked.join(','));
   const ready = picked.length >= 2;
   const q = useQuery({
@@ -134,9 +145,10 @@ function CombinedReports() {
         subtitle="For example the main auction and a second event for players left unsold. Teams with the same name are put together; each player shows the event they were bought in."
         actions={
           <>
-            <Select value={kind} onChange={(e) => setKind(e.target.value as 'squads' | 'summary')} className="w-60" aria-label="Combined report">
+            <Select value={kind} onChange={(e) => setKind(e.target.value as 'squads' | 'summary' | 'unsold')} className="w-60" aria-label="Combined report">
               <option value="squads">Combined squads</option>
               <option value="summary">Combined team summary</option>
+              <option value="unsold">Still unsold players</option>
             </Select>
             <Button icon={<Download className="size-4" />} disabled={!ready} onClick={() => dl(kind, 'csv')}>
               CSV
@@ -145,7 +157,7 @@ function CombinedReports() {
               XLSX
             </Button>
             <Button variant="secondary" disabled={!ready} onClick={() => dl('all', 'xlsx')}>
-              Both sheets (XLSX)
+              All sheets (XLSX)
             </Button>
           </>
         }
@@ -169,9 +181,25 @@ function CombinedReports() {
       ) : q.error ? (
         <EmptyState title="Could not build the report">{errorMessage(q.error)}</EmptyState>
       ) : !q.data?.rows.length ? (
-        <EmptyState title="Nothing to show yet" />
+        <EmptyState title={kind === 'unsold' ? 'No players left unsold' : 'Nothing to show yet'} />
       ) : (
-        <SheetTable sheet={q.data} />
+        <>
+          {kind === 'unsold' && (
+            <p className="px-5 pt-3 text-sm text-slate-300">Players not bought in any of these events. Assign puts a player straight into a team at a price; the combined squads and summary include them.</p>
+          )}
+          <SheetTable sheet={q.data} action={kind === 'unsold' ? { label: 'Assign', onClick: setAssigning } : undefined} />
+        </>
+      )}
+      {assigning && (
+        <AssignPlayerDialog
+          open
+          onOpenChange={(o) => !o && setAssigning(null)}
+          auctionId={String(assigning.auction_id)}
+          enrollmentId={String(assigning.enrollment_id)}
+          playerName={String(assigning.player)}
+          basePrice={Number(assigning.base_price)}
+          onDone={() => void qc.invalidateQueries({ queryKey: ['combined-report'] })}
+        />
       )}
     </Card>
   );

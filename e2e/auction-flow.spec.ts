@@ -164,7 +164,8 @@ test('full live auction flow across admin, captains and projector', async ({ bro
 
   // ---------- Export the result from the Reports page ----------
   await admin.goto('/admin/reports');
-  const [download] = await Promise.all([admin.waitForEvent('download'), admin.getByRole('button', { name: 'CSV' }).click()]);
+  // The event's own report (the combined report below has its own CSV button).
+  const [download] = await Promise.all([admin.waitForEvent('download'), admin.getByRole('button', { name: 'CSV' }).first().click()]);
   const file = await download.path();
   const csv = fs.readFileSync(file, 'utf8');
   expect(csv).toContain(soldName);

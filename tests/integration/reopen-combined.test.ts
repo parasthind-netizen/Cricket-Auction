@@ -3,7 +3,7 @@
  * several events (e.g. the main auction and a later event for unsold players).
  */
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { combinedReports, finalSquads } from '../../src/server/services/reports';
+import { budgetSummary, combinedReports, finalSquads } from '../../src/server/services/reports';
 import { enrollPlayers } from '../../src/server/services/enrollment';
 import { updateTeam } from '../../src/server/services/teams';
 import { createUser } from '../../src/server/services/users';
@@ -60,6 +60,51 @@ describe('reopen a completed event for corrections', () => {
       ['Royal Rockets', 300, 2], // bought players (the playing captain is counted separately)
       ['Team 2', 0, 0],
     ]);
+  });
+});
+
+describe('players still unsold after every event', () => {
+  it('are listed once across events and can be assigned to a team at a price', async () => {
+    const main = await seedAuction(ctx, { teams: 2, players: 3, budget: 1000 });
+    await sell(main, 0, 100); // player 0 bought
+    const [p1] = await queued(ctx, main.auctionId);
+    expect((await run(ctx, main.admin, main.auctionId, { type: 'LOT_START', appearanceId: p1!.id })).ok).toBe(true);
+    expect((await run(ctx, main.admin, main.auctionId, { type: 'LOT_MARK_UNSOLD', appearanceId: p1!.id, expectedLotVersion: (await lotState(ctx, p1!.id)).version })).ok).toBe(true);
+    expect((await run(ctx, main.admin, main.auctionId, { type: 'AUCTION_COMPLETE' })).ok).toBe(true); // player 2 never put up
+
+    // Second event for the leftovers: player 1 goes unsold again.
+    const second = await seedAuction(ctx, { teams: 2, players: 1, budget: 1000 });
+    await sell(second, 0, 100);
+    await enrollPlayers(ctx, second.admin, second.auctionId, [main.playerIds[1]!]);
+    const [again] = await queued(ctx, second.auctionId);
+    expect((await run(ctx, second.admin, second.auctionId, { type: 'LOT_START', appearanceId: again!.id })).ok).toBe(true);
+    expect((await run(ctx, second.admin, second.auctionId, { type: 'LOT_MARK_UNSOLD', appearanceId: again!.id, expectedLotVersion: (await lotState(ctx, again!.id)).version })).ok).toBe(true);
+    expect((await run(ctx, second.admin, second.auctionId, { type: 'AUCTION_COMPLETE' })).ok).toBe(true);
+
+    const before = (await combinedReports(ctx, [main.auctionId, second.auctionId])).unsold.rows;
+    expect(before.map((r) => [r.employee_id, r.status, r.auction_id])).toEqual([
+      [(await ctx.db.player.findUniqueOrThrow({ where: { id: main.playerIds[1] } })).employeeId, 'Unsold', second.auctionId], // the later event's entry
+      [(await ctx.db.player.findUniqueOrThrow({ where: { id: main.playerIds[2] } })).employeeId, 'Not auctioned', main.auctionId],
+    ]);
+
+    // Assign the leftover to team 2 of the second event (the event is completed: allowed, audited).
+    const leftover = before[0]!;
+    const assign = (teamIdx: number, amount: number, enrollmentId = String(leftover.enrollment_id)) =>
+      run(ctx, second.admin, second.auctionId, { type: 'PLAYER_ASSIGN', enrollmentId, teamId: second.teamIds[teamIdx]!, amount });
+    expect((await assign(1, 5000)).error?.reason).toBe('INSUFFICIENT_FUNDS');
+    expect((await assign(1, 300)).ok).toBe(true);
+    expect((await assign(0, 300)).error?.reason).toBe('NOT_UNSOLD');
+
+    const team = await ctx.db.team.findUniqueOrThrow({ where: { id: second.teamIds[1] } });
+    expect([team.spent, team.squadCount]).toEqual([300, 1]);
+    expect((await budgetSummary(ctx, second.auctionId)).allReconcile).toBe(true);
+    expect((await ctx.db.auditLog.findFirstOrThrow({ where: { action: 'player.assign', auctionId: second.auctionId } })).after).toMatchObject({ amount: 300, previousStatus: 'UNSOLD' });
+    expect(await ctx.db.auctionEvent.count({ where: { auctionId: second.auctionId, type: 'PLAYER_ASSIGNED' } })).toBe(1);
+
+    const after = await combinedReports(ctx, [main.auctionId, second.auctionId]);
+    expect(after.unsold.rows).toHaveLength(1);
+    const assigned = after.squads.rows.find((r) => r.employee_id === leftover.employee_id)!;
+    expect(assigned).toMatchObject({ team: 'Team 2', amount: 300 });
   });
 });
 

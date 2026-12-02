@@ -552,15 +552,16 @@ export function adminRouter(ctx: Ctx, realtime: RealtimeInfo) {
       .map((s) => s.trim())
       .filter(Boolean)
       .slice(0, 20);
-    const kind = req.query.kind === 'summary' ? 'summary' : req.query.kind === 'all' ? 'all' : 'squads';
+    const kind = req.query.kind === 'summary' || req.query.kind === 'unsold' || req.query.kind === 'all' ? req.query.kind : 'squads';
     const format = kind === 'all' ? 'xlsx' : fmt(req.query.format);
-    const { squads, summary } = await combinedReports(ctx, ids);
+    const sheets = await combinedReports(ctx, ids);
     await writeAudit(ctx.db, actorOf(req), { action: 'report.exportCombined', entityType: 'Report', entityId: kind, after: { auctions: ids, format } });
+    if (kind === 'all') return void (await sendSheet(res, [sheets.squads, sheets.summary, sheets.unsold], 'xlsx', 'combined-reports'));
     if (format === 'json') {
       res.setHeader('Cache-Control', 'no-store');
-      return res.json(kind === 'summary' ? summary : squads);
+      return res.json(sheets[kind]);
     }
-    await sendSheet(res, kind === 'all' ? [squads, summary] : kind === 'summary' ? summary : squads, format, `combined-${kind === 'all' ? 'reports' : kind}`);
+    await sendSheet(res, sheets[kind], format, `combined-${kind}`);
   });
   r.get('/auctions/:id/reports-all.xlsx', async (req, res) => {
     const id = String(req.params.id);
